@@ -480,11 +480,79 @@ public class DatabaseManager {
     }
 
 
-
-
-
-
-
+    private void syncEnrollments(Connection c, List<Course> courses) throws SQLException {
+        Set<Enrollment> desired = new LinkedHashSet<>();
+        for (Course course : courses) {
+            for (Student student : course.getRegisteredStudents()) {
+                desired.add(new Enrollment(student.getStudentId(), course.getCourseCode()));
+            }
+        }
+        Set<Enrollment> existing = new HashSet<>();
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT student_id, course_code FROM enrollments")) {
+            while (rs.next()) {
+                existing.add(new Enrollment(rs.getString(1), rs.getString(2)));
+            }
+        }
+        try (PreparedStatement insert = c.prepareStatement(
+                "INSERT INTO enrollments (student_id, course_code) VALUES (?, ?)");
+             PreparedStatement delete = c.prepareStatement(
+                     "DELETE FROM enrollments WHERE student_id = ? AND course_code = ?")) {
+            for (Enrollment e : desired) {
+                if (!existing.contains(e)) {
+                    insert.setString(1, e.studentId());
+                    insert.setString(2, e.courseCode());
+                    insert.addBatch();
+                }
+            }
+            for (Enrollment e : existing) {
+                if (!desired.contains(e)) {
+                    delete.setString(1, e.studentId());
+                    delete.setString(2, e.courseCode());
+                    delete.addBatch();
+                }
+            }
+            insert.executeBatch();
+            delete.executeBatch();
+        }
     }
+
+    /**
+     * The current exam period is the row with the highest period_id. A new row is added only
+     * when the period differs from it. Older rows that no schedule refers to are deleted;
+     * a schedule keeps the period it was generated with.
+     */
+    private void syncExamPeriod(Connection c, ExamPeriod period) throws SQLException {
+        if (period == null) {
+            return;
+        }
+        Integer maxId = queryInteger(c, "SELECT MAX(period_id) FROM exam_periods");
+        if (maxId == null || !samePeriod(readPeriod(c, maxId), period)) {
+            insertPeriod(c, period);
+        }
+        execute(c, "DELETE FROM exam_periods WHERE period_id <> (SELECT MAX(period_id) FROM exam_periods) "
+                + "AND period_id NOT IN (SELECT period_id FROM schedules)");
+    }
+
+    private void deleteMissing(Connection c, String sql, Set<String> existing, Set<String> keep)
+            throws SQLException {
+        try (PreparedStatement delete = c.prepareStatement(sql)) {
+            for (String key : existing) {
+                if (!keep.contains(key)) {
+                    delete.setString(1, key);
+                    delete.addBatch();
+                }
+            }
+            delete.executeBatch();
+        }
+    }
+
+
+
+
+
+
+
+}
 
 
