@@ -547,6 +547,85 @@ public class DatabaseManager {
         }
     }
 
+    private int findOrInsertPeriod(Connection c, ExamPeriod period) throws SQLException {
+        List<Integer> ids = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT period_id FROM exam_periods WHERE number_of_days = ? AND slots_per_day = ? "
+                        + "ORDER BY period_id DESC")) {
+            ps.setInt(1, period.getNumberOfDays());
+            ps.setInt(2, period.getSlotsPerDay());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ids.add(rs.getInt(1));
+                }
+            }
+        }
+        for (int id : ids) {
+            if (samePeriod(readPeriod(c, id), period)) {
+                return id;
+            }
+        }
+        return insertPeriod(c, period);
+    }
+
+    private int insertPeriod(Connection c, ExamPeriod period) throws SQLException {
+        execute(c, "INSERT INTO exam_periods (number_of_days, slots_per_day) VALUES (?, ?)",
+                period.getNumberOfDays(), period.getSlotsPerDay());
+        int periodId = lastInsertId(c);
+        try (PreparedStatement ps = c.prepareStatement(
+                "INSERT INTO time_slots (period_id, day, slot_number, start_time) VALUES (?, ?, ?, ?)")) {
+            for (TimeSlot t : period.generateTimeSlots()) {
+                ps.setInt(1, periodId);
+                ps.setInt(2, t.getDay());
+                ps.setInt(3, t.getSlotNumber());
+                ps.setString(4, t.getStartTime().format(TIME_FORMAT));
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+        return periodId;
+    }
+
+    private ExamPeriod readPeriod(Connection c, int periodId) throws SQLException {
+        int days;
+        int slots;
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT number_of_days, slots_per_day FROM exam_periods WHERE period_id = ?")) {
+            ps.setInt(1, periodId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                days = rs.getInt(1);
+                slots = rs.getInt(2);
+            }
+        }
+        List<LocalTime> times = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT start_time FROM time_slots WHERE period_id = ? AND day = 1 ORDER BY slot_number")) {
+            ps.setInt(1, periodId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    times.add(LocalTime.parse(rs.getString(1)));
+                }
+            }
+        }
+        return new ExamPeriod(days, slots, times);
+    }
+
+    private static boolean samePeriod(ExamPeriod a, ExamPeriod b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a.getNumberOfDays() != b.getNumberOfDays() || a.getSlotsPerDay() != b.getSlotsPerDay()) {
+            return false;
+        }
+        List<String> first = a.getSlotStartTimes().stream().map(t -> t.format(TIME_FORMAT)).toList();
+        List<String> second = b.getSlotStartTimes().stream().map(t -> t.format(TIME_FORMAT)).toList();
+        return first.equals(second);
+    }
+
+
 
 
 
