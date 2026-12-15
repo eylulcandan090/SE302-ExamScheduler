@@ -625,6 +625,43 @@ public class DatabaseManager {
         return first.equals(second);
     }
 
+    private Connection open() throws SQLException {
+        Connection c = DriverManager.getConnection("jdbc:sqlite:" + dbPath);
+        try (Statement st = c.createStatement()) {
+            st.execute("PRAGMA foreign_keys = ON;");
+        } catch (SQLException e) {
+            c.close();
+            throw e;
+        }
+        return c;
+    }
+
+    private void inTransaction(String errorPrefix, SqlWork work) {
+        try (Connection c = open()) {
+            c.setAutoCommit(false);
+            try {
+                work.run(c);
+                c.commit();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException(errorPrefix + ": " + describe(e), e);
+        }
+    }
+
+    private static String describe(SQLException e) {
+        String message = String.valueOf(e.getMessage());
+        if (message.contains("SQLITE_FULL")) {
+            return "the disk is full";
+        }
+        if (message.contains("SQLITE_BUSY") || message.contains("SQLITE_LOCKED")) {
+            return "the database file is locked";
+        }
+        return message;
+    }
+
 
 
 
