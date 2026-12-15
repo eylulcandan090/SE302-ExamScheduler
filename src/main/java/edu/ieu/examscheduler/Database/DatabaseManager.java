@@ -1,4 +1,4 @@
-package edu.ieu.examscheduler.data;
+package edu.ieu.examscheduler.Database;
 
 import edu.ieu.examscheduler.model.Classroom;
 import edu.ieu.examscheduler.model.Course;
@@ -698,11 +698,6 @@ public class DatabaseManager {
         }
         return value;
     }
-
-
-
-
-
 
 
 
