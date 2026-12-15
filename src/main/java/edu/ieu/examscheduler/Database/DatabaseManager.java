@@ -114,6 +114,61 @@ public class DatabaseManager {
         this.dbPath = dbPath;
     }
 
+    /** {@code %APPDATA%\ExamScheduler\examscheduler.db}, or a folder in the home directory. */
+    public static String defaultDbPath() {
+        String appData = System.getenv("APPDATA");
+        Path dir = (appData != null && !appData.isBlank())
+                ? Path.of(appData, "ExamScheduler")
+                : Path.of(System.getProperty("user.home"), ".examscheduler");
+        return dir.resolve("examscheduler.db").toString();
+    }
+
+    public String getDbPath() {
+        return dbPath;
+    }
+
+    /** Returns true after a successful {@link #initializeDatabase()}. */
+    public boolean isAvailable() {
+        return available;
+    }
+
+    // ------------------------------------------------------------------ initialization
+
+    /**
+     * Opens the database file and creates the tables if they do not exist.
+     * A damaged file is neither deleted nor overwritten.
+     *
+     * @throws DatabaseException if the file cannot be opened; the manager stays unavailable
+     */
+    public void initializeDatabase() {
+        available = false;
+        try {
+            Path parent = Path.of(dbPath).toAbsolutePath().getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            try (Connection c = open()) {
+                c.setAutoCommit(false);
+                try (Statement st = c.createStatement()) {
+                    for (String ddl : SCHEMA) {
+                        st.execute(ddl);
+                    }
+                    c.commit();
+                } catch (SQLException e) {
+                    c.rollback();
+                    throw e;
+                }
+            }
+            available = true;
+        } catch (IOException | SQLException e) {
+            throw new DatabaseException("The database could not be opened: " + e.getMessage(), e);
+        }
+    }
+
+
+
+
+
     }
 
 
