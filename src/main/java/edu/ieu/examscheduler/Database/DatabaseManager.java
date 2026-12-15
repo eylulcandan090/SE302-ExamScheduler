@@ -662,6 +662,43 @@ public class DatabaseManager {
         return message;
     }
 
+    private static void execute(Connection c, String sql, Object... params) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setObject(i + 1, params[i]);
+            }
+            ps.executeUpdate();
+        }
+    }
+
+    private static Integer queryInteger(Connection c, String sql, Object... params) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setObject(i + 1, params[i]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    int value = rs.getInt(1);
+                    return rs.wasNull() ? null : value;
+                }
+                return null;
+            }
+        }
+    }
+
+    private static int lastInsertId(Connection c) throws SQLException {
+        Integer id = queryInteger(c, "SELECT last_insert_rowid()");
+        return id == null ? -1 : id;
+    }
+
+    private static <T> T require(Map<String, T> map, String key, String kind) {
+        T value = map.get(key);
+        if (value == null) {
+            throw new DatabaseException("The stored schedule refers to the unknown " + kind + " " + key + ".");
+        }
+        return value;
+    }
+
 
 
 
