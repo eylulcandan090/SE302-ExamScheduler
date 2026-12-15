@@ -402,6 +402,82 @@ public class DatabaseManager {
         }
     }
 
+    private void syncClassrooms(Connection c, List<Classroom> desired) throws SQLException {
+        Map<String, Integer> existing = new HashMap<>();
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT name, capacity FROM classrooms")) {
+            while (rs.next()) {
+                existing.put(rs.getString(1), rs.getInt(2));
+            }
+        }
+        Set<String> keep = new HashSet<>();
+        try (PreparedStatement insert = c.prepareStatement(
+                "INSERT INTO classrooms (name, capacity) VALUES (?, ?)");
+             PreparedStatement update = c.prepareStatement(
+                     "UPDATE classrooms SET capacity = ? WHERE name = ?")) {
+            for (Classroom room : desired) {
+                if (!keep.add(room.getName())) {
+                    continue;
+                }
+                Integer old = existing.get(room.getName());
+                if (old == null) {
+                    insert.setString(1, room.getName());
+                    insert.setInt(2, room.getCapacity());
+                    insert.addBatch();
+                } else if (old != room.getCapacity()) {
+                    update.setInt(1, room.getCapacity());
+                    update.setString(2, room.getName());
+                    update.addBatch();
+                }
+            }
+            insert.executeBatch();
+            update.executeBatch();
+        }
+        deleteMissing(c, "DELETE FROM classrooms WHERE name = ?", existing.keySet(), keep);
+    }
+
+    private void syncCourses(Connection c, List<Course> desired) throws SQLException {
+        Set<String> keep = new LinkedHashSet<>();
+        for (Course course : desired) {
+            keep.add(course.getCourseCode());
+        }
+        syncKeys(c, "courses", "course_code", keep);
+    }
+
+    private void syncStudents(Connection c, DataManager dm) throws SQLException {
+        // Students that only appear in registrations are stored too (foreign key of enrollments).
+        Set<String> keep = new LinkedHashSet<>();
+        for (Student student : dm.getStudents()) {
+            keep.add(student.getStudentId());
+        }
+        for (Course course : dm.getCourses()) {
+            for (Student student : course.getRegisteredStudents()) {
+                keep.add(student.getStudentId());
+            }
+        }
+        syncKeys(c, "students", "student_id", keep);
+    }
+
+    private void syncKeys(Connection c, String table, String column, Set<String> keep) throws SQLException {
+        Set<String> existing = new HashSet<>();
+        try (Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT " + column + " FROM " + table)) {
+            while (rs.next()) {
+                existing.add(rs.getString(1));
+            }
+        }
+        try (PreparedStatement insert = c.prepareStatement(
+                "INSERT INTO " + table + " (" + column + ") VALUES (?)")) {
+            for (String key : keep) {
+                if (!existing.contains(key)) {
+                    insert.setString(1, key);
+                    insert.addBatch();
+                }
+            }
+            insert.executeBatch();
+        }
+        deleteMissing(c, "DELETE FROM " + table + " WHERE " + column + " = ?", existing, keep);
+    }
 
 
 
