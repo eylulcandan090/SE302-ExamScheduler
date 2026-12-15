@@ -248,6 +248,160 @@ public class DatabaseManager {
         dm.setExamPeriod(period);
     }
 
+    public void saveSchedule(Schedule s) {
+        if (!available) {
+            return;
+        }
+        inTransaction("The schedule could not be saved", c -> {
+            if (s == null) {
+                execute(c, "DELETE FROM schedules");
+                return;
+            }
+            int periodId = findOrInsertPeriod(c, s.getExamPeriod());
+            execute(c, "INSERT INTO schedules (period_id, is_outdated) VALUES (?, ?)",
+                    periodId, s.isOutdated() ? 1 : 0);
+            int scheduleId = lastInsertId(c);
+
+            try (PreparedStatement examStmt = c.prepareStatement(
+                    "INSERT INTO exams (schedule_id, course_code, slot_id) VALUES (?, ?, ?)");
+                 PreparedStatement roomStmt = c.prepareStatement(
+                         "INSERT INTO exam_classrooms (exam_id, classroom_name) VALUES (?, ?)");
+                 PreparedStatement seatStmt = c.prepareStatement(
+                         "INSERT INTO exam_seating (exam_id, student_id, classroom_name) VALUES (?, ?, ?)")) {
+                for (Exam exam : s.getExams()) {
+                    TimeSlot t = exam.getTimeSlot();
+                    if (t == null) {
+                        continue;
+                    }
+                    Integer slotId = queryInteger(c,
+                            "SELECT slot_id FROM time_slots WHERE period_id = ? AND day = ? AND slot_number = ?",
+                            periodId, t.getDay(), t.getSlotNumber());
+                    if (slotId == null) {
+                        throw new DatabaseException("The time slot " + t + " of the exam of "
+                                + exam.getCourse() + " is not part of the exam period.");
+                    }
+                    examStmt.setInt(1, scheduleId);
+                    examStmt.setString(2, exam.getCourse().getCourseCode());
+                    examStmt.setInt(3, slotId);
+                    examStmt.executeUpdate();
+                    int examId = lastInsertId(c);
+
+                    for (Classroom room : exam.getClassrooms()) {
+                        roomStmt.setInt(1, examId);
+                        roomStmt.setString(2, room.getName());
+                        roomStmt.addBatch();
+                    }
+                    roomStmt.executeBatch();
+
+                    for (Map.Entry<Student, Classroom> seat : exam.getSeating().entrySet()) {
+                        seatStmt.setInt(1, examId);
+                        seatStmt.setString(2, seat.getKey().getStudentId());
+                        seatStmt.setString(3, seat.getValue().getName());
+                        seatStmt.addBatch();
+                    }
+                    seatStmt.executeBatch();
+                }
+            }
+            execute(c, "DELETE FROM schedules WHERE schedule_id <> ?", scheduleId);
+        });
+    }
+
+    /** Loads the schedule using the singleton {@link DataManager}. */
+    public Schedule loadSchedule() {
+        return loadSchedule(DataManager.getInstance());
+    }
+
+    /**
+     * Returns the most recently stored schedule (highest schedule_id) with its outdated
+     * flag, or {@code null} if none is stored. Courses, students and classrooms are taken
+     * from the given DataManager, so call {@link #loadAllData(DataManager)} first.
+     * The caller should check the result with {@code ConstraintValidator.validateSchedule}.
+     */
+    public Schedule loadSchedule(DataManager dm) {
+        if (!available) {
+            return null;
+        }
+        Map<String, Course> courses = new HashMap<>();
+        for (Course course : dm.getCourses()) {
+            courses.put(course.getCourseCode(), course);
+        }
+        Map<String, Student> students = new HashMap<>();
+        for (Student student : dm.getStudents()) {
+            students.put(student.getStudentId(), student);
+        }
+        Map<String, Classroom> rooms = new HashMap<>();
+        for (Classroom room : dm.getClassrooms()) {
+            rooms.put(room.getName(), room);
+        }
+
+        try (Connection c = open()) {
+            c.setAutoCommit(false);
+            int scheduleId;
+            int periodId;
+            boolean outdated;
+            try (Statement st = c.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT schedule_id, period_id, is_outdated "
+                         + "FROM schedules ORDER BY schedule_id DESC LIMIT 1")) {
+                if (!rs.next()) {
+                    return null;
+                }
+                scheduleId = rs.getInt(1);
+                periodId = rs.getInt(2);
+                outdated = rs.getInt(3) == 1;
+            }
+            ExamPeriod period = readPeriod(c, periodId);
+            if (period == null) {
+                throw new DatabaseException("The exam period of the stored schedule is missing.");
+            }
+            Schedule schedule = new Schedule(period);
+            schedule.setOutdated(outdated);
+
+            try (PreparedStatement examStmt = c.prepareStatement(
+                    "SELECT e.exam_id, e.course_code, t.day, t.slot_number, t.start_time "
+                            + "FROM exams e JOIN time_slots t ON t.slot_id = e.slot_id "
+                            + "WHERE e.schedule_id = ? ORDER BY e.exam_id");
+                 PreparedStatement roomStmt = c.prepareStatement(
+                         "SELECT classroom_name FROM exam_classrooms WHERE exam_id = ? ORDER BY rowid");
+                 PreparedStatement seatStmt = c.prepareStatement(
+                         "SELECT student_id, classroom_name FROM exam_seating WHERE exam_id = ?")) {
+                examStmt.setInt(1, scheduleId);
+                try (ResultSet rs = examStmt.executeQuery()) {
+                    while (rs.next()) {
+                        int examId = rs.getInt(1);
+                        Course course = require(courses, rs.getString(2), "course");
+                        TimeSlot slot = new TimeSlot(rs.getInt(3), rs.getInt(4),
+                                LocalTime.parse(rs.getString(5)));
+
+                        List<Classroom> examRooms = new ArrayList<>();
+                        roomStmt.setInt(1, examId);
+                        try (ResultSet rr = roomStmt.executeQuery()) {
+                            while (rr.next()) {
+                                examRooms.add(require(rooms, rr.getString(1), "classroom"));
+                            }
+                        }
+                        Exam exam = new Exam(course, slot, examRooms);
+
+                        seatStmt.setInt(1, examId);
+                        try (ResultSet rr = seatStmt.executeQuery()) {
+                            while (rr.next()) {
+                                exam.assignSeat(require(students, rr.getString(1), "student"),
+                                        require(rooms, rr.getString(2), "classroom"));
+                            }
+                        }
+                        schedule.addExam(exam);
+                    }
+                }
+            }
+            c.rollback(); // read only
+            return schedule;
+        } catch (SQLException | RuntimeException e) {
+            if (e instanceof DatabaseException de) {
+                throw de;
+            }
+            throw new DatabaseException("The schedule could not be loaded: " + e.getMessage(), e);
+        }
+    }
+
 
 
 
