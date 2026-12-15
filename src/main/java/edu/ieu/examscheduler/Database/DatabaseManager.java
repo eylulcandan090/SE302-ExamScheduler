@@ -166,6 +166,92 @@ public class DatabaseManager {
     }
 
 
+    public void saveAllData(DataManager dm) {
+        if (!available) {
+            return;
+        }
+        inTransaction("The data could not be saved", c -> {
+            Schedule schedule = dm.getCurrentSchedule();
+            if (schedule == null) {
+                execute(c, "DELETE FROM schedules");
+            } else {
+                execute(c, "UPDATE schedules SET is_outdated = ? "
+                                + "WHERE schedule_id = (SELECT MAX(schedule_id) FROM schedules)",
+                        schedule.isOutdated() ? 1 : 0);
+            }
+            syncClassrooms(c, dm.getClassrooms());
+            syncCourses(c, dm.getCourses());
+            syncStudents(c, dm);
+            syncEnrollments(c, dm.getCourses());
+            syncExamPeriod(c, dm.getExamPeriod());
+        });
+    }
+
+    /**
+     * Reads classrooms, courses, students, registrations and the exam period in one read
+     * transaction and stores them in the DataManager. The DataManager is changed only
+     * after everything has been read successfully. The current schedule is not touched.
+     */
+    public void loadAllData(DataManager dm) {
+        if (!available) {
+            return;
+        }
+        List<Classroom> classrooms = new ArrayList<>();
+        Map<String, Course> courses = new HashMap<>();
+        List<Course> courseList = new ArrayList<>();
+        Map<String, Student> students = new HashMap<>();
+        List<Student> studentList = new ArrayList<>();
+        ExamPeriod period;
+        try (Connection c = open()) {
+            c.setAutoCommit(false);
+            try (Statement st = c.createStatement()) {
+                try (ResultSet rs = st.executeQuery("SELECT name, capacity FROM classrooms ORDER BY name")) {
+                    while (rs.next()) {
+                        classrooms.add(new Classroom(rs.getString(1), rs.getInt(2)));
+                    }
+                }
+                try (ResultSet rs = st.executeQuery("SELECT course_code FROM courses ORDER BY course_code")) {
+                    while (rs.next()) {
+                        Course course = new Course(rs.getString(1));
+                        courses.put(course.getCourseCode(), course);
+                        courseList.add(course);
+                    }
+                }
+                try (ResultSet rs = st.executeQuery("SELECT student_id FROM students ORDER BY student_id")) {
+                    while (rs.next()) {
+                        Student student = new Student(rs.getString(1));
+                        students.put(student.getStudentId(), student);
+                        studentList.add(student);
+                    }
+                }
+                try (ResultSet rs = st.executeQuery(
+                        "SELECT student_id, course_code FROM enrollments ORDER BY course_code, student_id")) {
+                    while (rs.next()) {
+                        Student student = students.get(rs.getString(1));
+                        Course course = courses.get(rs.getString(2));
+                        if (student != null && course != null) {
+                            course.addStudent(student);
+                            student.addCourse(course);
+                        }
+                    }
+                }
+                Integer periodId = queryInteger(c, "SELECT MAX(period_id) FROM exam_periods");
+                period = periodId == null ? null : readPeriod(c, periodId);
+            }
+            c.rollback(); // read only
+        } catch (SQLException | IllegalArgumentException e) {
+            throw new DatabaseException("The data could not be loaded: " + e.getMessage(), e);
+        }
+        dm.setClassrooms(classrooms);
+        dm.setCourses(courseList);
+        dm.setStudents(studentList);
+        dm.setExamPeriod(period);
+    }
+
+
+
+
+
 
 
 
