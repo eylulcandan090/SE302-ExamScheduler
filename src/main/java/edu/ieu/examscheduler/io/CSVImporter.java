@@ -9,13 +9,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
-import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,19 +20,9 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 
-/**
- * Reads CSV files (classroom, course, student), reports invalid and inconsistent
- * rows, and applies re-imports to {@link DataManager} while marking the schedule
- * as outdated (Sections 2.2.5 - 2.2.7).
- */
 public class CSVImporter {
-
-    private static final char[] SEPARATORS = {';', '\t', ','};
-    private static final char DEFAULT_SEPARATOR = ';';
 
     private final Charset fallbackCharset;
     private final Set<String> importedCourseCodes = new HashSet<>();
@@ -45,42 +31,44 @@ public class CSVImporter {
     private boolean studentListImported;
 
     public CSVImporter() {
-        this(defaultFallbackCharset());
+        this(defaultWindowsCharset());
     }
 
     public CSVImporter(Charset fallbackCharset) {
-        this.fallbackCharset = Objects.requireNonNull(fallbackCharset, "fallbackCharset");
+        this.fallbackCharset = fallbackCharset;
     }
 
-    // ================================================================ file imports
+    // --- File imports ---
 
     public ImportReport<Classroom> importClassrooms(String path) throws IOException {
-        Path file = toPath(path);
-        List<Line> lines = read(file);
-        ImportReport<Classroom> report = new ImportReport<>("Classrooms", fileNameOf(file));
-        Map<String, Integer> lineOfName = new HashMap<>();
+        Path file = Path.of(path.strip());
+        String fileName = file.getFileName().toString();
+        ImportReport<Classroom> report = new ImportReport<>("Classrooms", fileName);
+        Map<String, Integer> seen = new HashMap<>();
 
-        for (Line line : lines) {
-            int n = line.number();
-            if (line.fields().size() < 2) {
-                report.reject(n, "The line has too few fields. A classroom name and a seating capacity "
-                        + "are expected, separated by a comma, a semicolon or a tab.");
+        for (Line line : readDataLines(file)) {
+            if (line.fields.size() < 2) {
+                report.reject(line.number, "The line has too few fields.");
                 continue;
             }
-            String name = line.field(0);
+            String name = line.fields.get(0);
             if (name.isEmpty()) {
-                report.reject(n, "The classroom name is empty.");
+                report.reject(line.number, "The classroom name is empty.");
                 continue;
             }
-            String capacityText = line.field(1);
-            Integer capacity = parsePositiveInt(capacityText);
-            if (capacity == null) {
-                String found = capacityText.isEmpty() ? "no value" : capacityText;
-                report.reject(n, "The capacity of " + name + " must be a positive whole number, but "
-                        + found + " was found.");
+            String capText = line.fields.get(1);
+            int capacity = parsePositiveInt(capText);
+            if (capacity <= 0) {
+                String found = capText.isEmpty() ? "no value" : capText;
+                report.reject(line.number, "The capacity of " + name
+                        + " must be a positive whole number, but " + found + " was found.");
                 continue;
             }
-            if (isDuplicate(lineOfName, name, n, "The classroom", report)) {
+            Integer firstLine = seen.putIfAbsent(name, line.number);
+            if (firstLine != null) {
+                report.reject(line.number, "The classroom " + name
+                        + " appears more than once in the file. It was already defined in line "
+                        + firstLine + ", so line " + line.number + " is rejected.");
                 continue;
             }
             report.accept(new Classroom(name, capacity));
@@ -89,57 +77,61 @@ public class CSVImporter {
     }
 
     public ImportReport<Course> importCourses(String path) throws IOException {
-        return importIdentifiers(path, "Courses", "course code", "The course", Course::new);
-    }
+        Path file = Path.of(path.strip());
+        ImportReport<Course> report = new ImportReport<>("Courses", file.getFileName().toString());
+        Map<String, Integer> seen = new HashMap<>();
 
-    public ImportReport<Student> importStudents(String path) throws IOException {
-        return importIdentifiers(path, "Students", "student ID", "The student", Student::new);
-    }
-
-    private <T> ImportReport<T> importIdentifiers(String path, String kind, String fieldName,
-                                                  String itemName, Function<String, T> create)
-            throws IOException {
-        Path file = toPath(path);
-        List<Line> lines = read(file);
-        ImportReport<T> report = new ImportReport<>(kind, fileNameOf(file));
-        Map<String, Integer> lineOfId = new HashMap<>();
-
-        for (Line line : lines) {
-            String id = line.field(0);
-            if (id.isEmpty()) {
-                report.reject(line.number(), "The " + fieldName + " is empty.");
+        for (Line line : readDataLines(file)) {
+            String code = line.fields.get(0);
+            if (code.isEmpty()) {
+                report.reject(line.number, "The course code is empty.");
                 continue;
             }
-            if (isDuplicate(lineOfId, id, line.number(), itemName, report)) {
+            Integer firstLine = seen.putIfAbsent(code, line.number);
+            if (firstLine != null) {
+                report.reject(line.number, "The course " + code
+                        + " appears more than once in the file. It was already defined in line "
+                        + firstLine + ", so line " + line.number + " is rejected.");
                 continue;
             }
-            report.accept(create.apply(id));
+            report.accept(new Course(code));
         }
         return report;
     }
 
-    // =========================================== re-import & schedule outdated
+    public ImportReport<Student> importStudents(String path) throws IOException {
+        Path file = Path.of(path.strip());
+        ImportReport<Student> report = new ImportReport<>("Students", file.getFileName().toString());
+        Map<String, Integer> seen = new HashMap<>();
 
-    /**
-     * Imports a classroom CSV file, replaces the classrooms in {@code dm}, runs
-     * consistency checks, and marks the schedule as outdated (or discards it if
-     * a classroom used by an exam was removed). If the file cannot be read,
-     * {@code dm} is left unchanged.
-     */
+        for (Line line : readDataLines(file)) {
+            String id = line.fields.get(0);
+            if (id.isEmpty()) {
+                report.reject(line.number, "The student ID is empty.");
+                continue;
+            }
+            Integer firstLine = seen.putIfAbsent(id, line.number);
+            if (firstLine != null) {
+                report.reject(line.number, "The student " + id
+                        + " appears more than once in the file. It was already defined in line "
+                        + firstLine + ", so line " + line.number + " is rejected.");
+                continue;
+            }
+            report.accept(new Student(id));
+        }
+        return report;
+    }
+
+    // --- Re-import & mark schedule as outdated ---
+
     public ImportReport<Classroom> reimportClassrooms(String path, DataManager dm) throws IOException {
         ImportReport<Classroom> report = importClassrooms(path);
         dm.setClassrooms(report.getRecords());
-        report.addConsistencyMessages(validateImportData(dm));
+        report.messages.addAll(validateImportData(dm));
         dm.markScheduleOutdated();
         return report;
     }
 
-    /**
-     * Imports a course list CSV file and replaces the courses in {@code dm}
-     * according to Table 4: surviving courses keep their registrations, new
-     * courses start without students, and removed courses are removed together
-     * with their registrations.
-     */
     public ImportReport<Course> reimportCourses(String path, DataManager dm) throws IOException {
         ImportReport<Course> report = importCourses(path);
 
@@ -149,124 +141,107 @@ public class CSVImporter {
             importedCourseCodes.add(c.getCourseCode());
         }
 
-        Map<String, Course> existingCourses = new HashMap<>();
+        // Keep registrations of surviving courses; drop removed courses
+        Map<String, Course> oldCourses = new HashMap<>();
         for (Course c : dm.getCourses()) {
-            existingCourses.put(c.getCourseCode(), c);
+            oldCourses.put(c.getCourseCode(), c);
         }
+        Map<String, Student> students = copyStudentsWithoutCourses(dm.getStudents());
+        List<Course> updated = new ArrayList<>();
 
-        Map<String, Student> rebuiltStudents = new LinkedHashMap<>();
-        for (Student s : dm.getStudents()) {
-            rebuiltStudents.put(s.getStudentId(), new Student(s.getStudentId()));
-        }
-
-        List<Course> updatedCourses = new ArrayList<>();
         for (Course incoming : report.getRecords()) {
             Course fresh = new Course(incoming.getCourseCode());
-            Course old = existingCourses.get(incoming.getCourseCode());
+            Course old = oldCourses.get(incoming.getCourseCode());
             if (old != null) {
                 for (Student s : old.getRegisteredStudents()) {
-                    Student target = rebuiltStudents.computeIfAbsent(s.getStudentId(), Student::new);
-                    fresh.addStudent(target);
-                    target.addCourse(fresh);
+                    Student kept = students.computeIfAbsent(s.getStudentId(), Student::new);
+                    fresh.addStudent(kept);
+                    kept.addCourse(fresh);
                 }
             }
-            updatedCourses.add(fresh);
+            updated.add(fresh);
         }
 
-        dm.setCourses(updatedCourses);
-        dm.setStudents(new ArrayList<>(rebuiltStudents.values()));
-        report.addConsistencyMessages(validateImportData(dm));
+        dm.setCourses(updated);
+        dm.setStudents(new ArrayList<>(students.values()));
+        report.messages.addAll(validateImportData(dm));
         dm.markScheduleOutdated();
         return report;
     }
 
-    /**
-     * Imports a student list CSV file and replaces the students in {@code dm}
-     * according to Table 4: surviving students keep their registrations, new
-     * students start without courses, and removed students are removed from all
-     * courses.
-     */
     public ImportReport<Student> reimportStudents(String path, DataManager dm) throws IOException {
         ImportReport<Student> report = importStudents(path);
 
         studentListImported = true;
         importedStudentIds.clear();
-        Map<String, Student> rebuiltStudents = new LinkedHashMap<>();
-        for (Student incoming : report.getRecords()) {
-            importedStudentIds.add(incoming.getStudentId());
-            rebuiltStudents.put(incoming.getStudentId(), new Student(incoming.getStudentId()));
+        Map<String, Student> students = new LinkedHashMap<>();
+        for (Student s : report.getRecords()) {
+            importedStudentIds.add(s.getStudentId());
+            students.put(s.getStudentId(), new Student(s.getStudentId()));
         }
 
-        List<Course> rebuiltCourses = new ArrayList<>();
-        for (Course oldCourse : dm.getCourses()) {
-            Course freshCourse = new Course(oldCourse.getCourseCode());
-            for (Student s : oldCourse.getRegisteredStudents()) {
-                Student kept = rebuiltStudents.get(s.getStudentId());
+        // Keep registrations of surviving students; drop removed students from all courses
+        List<Course> updatedCourses = new ArrayList<>();
+        for (Course old : dm.getCourses()) {
+            Course fresh = new Course(old.getCourseCode());
+            for (Student s : old.getRegisteredStudents()) {
+                Student kept = students.get(s.getStudentId());
                 if (kept != null) {
-                    freshCourse.addStudent(kept);
-                    kept.addCourse(freshCourse);
+                    fresh.addStudent(kept);
+                    kept.addCourse(fresh);
                 }
             }
-            rebuiltCourses.add(freshCourse);
+            updatedCourses.add(fresh);
         }
 
-        dm.setStudents(new ArrayList<>(rebuiltStudents.values()));
-        dm.setCourses(rebuiltCourses);
-        report.addConsistencyMessages(validateImportData(dm));
+        dm.setStudents(new ArrayList<>(students.values()));
+        dm.setCourses(updatedCourses);
+        report.messages.addAll(validateImportData(dm));
         dm.markScheduleOutdated();
         return report;
     }
 
-    // ================================================ consistency validation
+    // --- Consistency checks ---
 
-    /**
-     * Checks consistency across all data currently in {@code dm} (Table 3):
-     * <ul>
-     *   <li>If a course list was imported, courses not in it are removed and reported.</li>
-     *   <li>If a student list was imported, registrations for students not in it are
-     *       removed and reported.</li>
-     *   <li>Courses with no registered students are kept with a warning.</li>
-     * </ul>
-     */
     public List<String> validateImportData(DataManager dm) {
         List<String> messages = new ArrayList<>();
         boolean changed = false;
 
-        Map<String, Student> rebuiltStudents = new LinkedHashMap<>();
+        Map<String, Student> students = new LinkedHashMap<>();
         for (Student s : dm.getStudents()) {
             if (studentListImported && !importedStudentIds.contains(s.getStudentId())) {
                 changed = true;
-                continue;
+            } else {
+                students.put(s.getStudentId(), new Student(s.getStudentId()));
             }
-            rebuiltStudents.put(s.getStudentId(), new Student(s.getStudentId()));
         }
 
         List<Course> validCourses = new ArrayList<>();
-        for (Course oldCourse : dm.getCourses()) {
-            if (courseListImported && !importedCourseCodes.contains(oldCourse.getCourseCode())) {
-                messages.add("Course " + oldCourse.getCourseCode()
+        for (Course old : dm.getCourses()) {
+            if (courseListImported && !importedCourseCodes.contains(old.getCourseCode())) {
+                messages.add("Course " + old.getCourseCode()
                         + " in the registrations is not in the imported course list and was rejected.");
                 changed = true;
                 continue;
             }
-            Course freshCourse = new Course(oldCourse.getCourseCode());
-            for (Student s : oldCourse.getRegisteredStudents()) {
+            Course fresh = new Course(old.getCourseCode());
+            for (Student s : old.getRegisteredStudents()) {
                 if (studentListImported && !importedStudentIds.contains(s.getStudentId())) {
-                    messages.add("Student " + s.getStudentId() + " in " + oldCourse.getCourseCode()
+                    messages.add("Student " + s.getStudentId() + " in " + old.getCourseCode()
                             + " is not in the imported student list and was rejected.");
                     changed = true;
                     continue;
                 }
-                Student target = rebuiltStudents.computeIfAbsent(s.getStudentId(), Student::new);
-                freshCourse.addStudent(target);
-                target.addCourse(freshCourse);
+                Student kept = students.computeIfAbsent(s.getStudentId(), Student::new);
+                fresh.addStudent(kept);
+                kept.addCourse(fresh);
             }
-            validCourses.add(freshCourse);
+            validCourses.add(fresh);
         }
 
         if (changed) {
             dm.setCourses(validCourses);
-            dm.setStudents(new ArrayList<>(rebuiltStudents.values()));
+            dm.setStudents(new ArrayList<>(students.values()));
             dm.markScheduleOutdated();
         }
 
@@ -278,123 +253,51 @@ public class CSVImporter {
         return messages;
     }
 
-    // ======================================================== record helpers
+    // --- CSV reading helpers ---
 
-    private static boolean isDuplicate(Map<String, Integer> firstLines, String id, int n,
-                                       String itemName, ImportReport<?> report) {
-        Integer firstLine = firstLines.putIfAbsent(id, n);
-        if (firstLine == null) {
-            return false;
-        }
-        report.reject(n, itemName + " " + id + " appears more than once in the file. It was already "
-                + "defined in line " + firstLine + ", so line " + n + " is rejected.");
-        return true;
-    }
+    private record Line(int number, List<String> fields) {}
 
-    private static Integer parsePositiveInt(String text) {
-        if (text.isEmpty() || !text.chars().allMatch(c -> c >= '0' && c <= '9')) {
-            return null;
-        }
-        try {
-            int value = Integer.parseInt(text);
-            return value > 0 ? value : null;
-        } catch (NumberFormatException tooLarge) {
-            return null;
-        }
-    }
-
-    // ======================================================= tolerant reading
-
-    private record Line(int number, List<String> fields) {
-        String field(int index) {
-            return index < fields.size() ? fields.get(index) : "";
-        }
-    }
-
-    private static Charset defaultFallbackCharset() {
-        String nativeName = System.getProperty("native.encoding");
-        if (nativeName != null) {
-            try {
-                Charset charset = Charset.forName(nativeName);
-                if (!charset.equals(StandardCharsets.UTF_8)) {
-                    return charset;
-                }
-            } catch (IllegalArgumentException ignored) {
-                // fall back to windows-1252
-            }
-        }
-        return Charset.forName("windows-1252");
-    }
-
-    private static Path toPath(String path) throws IOException {
-        if (path == null || path.isBlank()) {
-            throw new IOException("No file was selected.");
-        }
-        try {
-            return Path.of(path.strip());
-        } catch (InvalidPathException e) {
-            throw new IOException(path + ": The file cannot be opened because the path is not valid.", e);
-        }
-    }
-
-    private static String fileNameOf(Path path) {
-        Path name = path.getFileName();
-        return name == null ? path.toString() : name.toString();
-    }
-
-    private List<Line> read(Path path) throws IOException {
-        String fileName = fileNameOf(path);
-        String text = decode(readBytes(path, fileName));
-
+    private List<Line> readDataLines(Path file) throws IOException {
+        byte[] bytes = Files.readAllBytes(file);
+        String text = decode(bytes);
         String[] rawLines = text.split("\\R", -1);
-        List<Integer> dataLineIndexes = new ArrayList<>();
-        boolean firstNonBlankLine = true;
+
+        List<Integer> dataIndexes = new ArrayList<>();
+        boolean first = true;
         for (int i = 0; i < rawLines.length; i++) {
             if (isBlank(rawLines[i])) {
                 continue;
             }
-            if (firstNonBlankLine) {
-                firstNonBlankLine = false;
-                if (isHeader(rawLines[i])) {
-                    continue;
+            if (first) {
+                first = false;
+                if (rawLines[i].chars().noneMatch(Character::isDigit)) {
+                    continue; // header line
                 }
             }
-            dataLineIndexes.add(i);
+            dataIndexes.add(i);
         }
-        if (dataLineIndexes.isEmpty()) {
-            throw new IOException(fileName + ": The file contains no data line.");
+        if (dataIndexes.isEmpty()) {
+            throw new IOException(file.getFileName() + ": The file contains no data line.");
         }
 
-        char separator = detectSeparator(rawLines, dataLineIndexes);
-        List<Line> lines = new ArrayList<>();
-        for (int index : dataLineIndexes) {
-            lines.add(new Line(index + 1, splitLine(rawLines[index], separator)));
+        char separator = detectSeparator(rawLines[dataIndexes.get(0)]);
+        List<Line> result = new ArrayList<>();
+        for (int idx : dataIndexes) {
+            result.add(new Line(idx + 1, splitLine(rawLines[idx], separator)));
         }
-        return lines;
-    }
-
-    private static byte[] readBytes(Path path, String fileName) throws IOException {
-        try {
-            return Files.readAllBytes(path);
-        } catch (NoSuchFileException e) {
-            throw new IOException(fileName + ": The file cannot be opened because it does not exist.", e);
-        } catch (AccessDeniedException e) {
-            throw new IOException(fileName + ": The file cannot be opened because access to it is denied.", e);
-        } catch (IOException | SecurityException e) {
-            throw new IOException(fileName + ": The file cannot be opened: " + e.getMessage(), e);
-        }
+        return result;
     }
 
     private String decode(byte[] bytes) {
-        boolean bom = bytes.length >= 3
-                && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF;
-        int offset = bom ? 3 : 0;
-        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT);
+        int offset = (bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF
+                && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) ? 3 : 0;
         try {
-            return decoder.decode(ByteBuffer.wrap(bytes, offset, bytes.length - offset)).toString();
-        } catch (CharacterCodingException notUtf8) {
+            return StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes, offset, bytes.length - offset))
+                    .toString();
+        } catch (CharacterCodingException e) {
             return new String(bytes, fallbackCharset);
         }
     }
@@ -402,91 +305,100 @@ public class CSVImporter {
     private static boolean isBlank(String line) {
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
-            if (!Character.isWhitespace(c) && c != ';' && c != ',' && c != '"' && c != '\u00A0') {
+            if (!Character.isWhitespace(c) && c != ';' && c != ',' && c != '"') {
                 return false;
             }
         }
         return true;
     }
 
-    private static boolean isHeader(String line) {
-        return line.chars().noneMatch(Character::isDigit);
-    }
-
-    private static char detectSeparator(String[] rawLines, List<Integer> dataLineIndexes) {
-        for (int index : dataLineIndexes) {
-            int[] counts = new int[SEPARATORS.length];
-            String line = rawLines[index];
-            boolean inQuotes = false;
-            int bracketDepth = 0;
-            for (int i = 0; i < line.length(); i++) {
-                char c = line.charAt(i);
-                if (c == '"') {
-                    inQuotes = !inQuotes;
-                } else if (!inQuotes && c == '[') {
-                    bracketDepth++;
-                } else if (!inQuotes && c == ']' && bracketDepth > 0) {
-                    bracketDepth--;
-                } else if (!inQuotes && bracketDepth == 0) {
-                    for (int s = 0; s < SEPARATORS.length; s++) {
-                        if (c == SEPARATORS[s]) {
-                            counts[s]++;
-                        }
-                    }
-                }
-            }
-            int best = -1;
-            for (int s = 0; s < SEPARATORS.length; s++) {
-                if (counts[s] > 0 && (best < 0 || counts[s] > counts[best])) {
-                    best = s;
-                }
-            }
-            if (best >= 0) {
-                return SEPARATORS[best];
+    private static char detectSeparator(String line) {
+        int semi = 0, tab = 0, comma = 0;
+        boolean inQuotes = false;
+        int brackets = 0;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') {
+                inQuotes = !inQuotes;
+            } else if (!inQuotes && c == '[') {
+                brackets++;
+            } else if (!inQuotes && c == ']' && brackets > 0) {
+                brackets--;
+            } else if (!inQuotes && brackets == 0) {
+                if (c == ';') semi++;
+                else if (c == '\t') tab++;
+                else if (c == ',') comma++;
             }
         }
-        return DEFAULT_SEPARATOR;
+        if (tab > semi && tab >= comma) return '\t';
+        if (comma > semi && comma > tab) return ',';
+        return ';';
     }
 
     private static List<String> splitLine(String line, char separator) {
         List<String> fields = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean inQuotes = false;
-        int bracketDepth = 0;
+        int brackets = 0;
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
             if (c == '"') {
                 inQuotes = !inQuotes;
             } else if (!inQuotes && c == '[') {
-                bracketDepth++;
-            } else if (!inQuotes && c == ']' && bracketDepth > 0) {
-                bracketDepth--;
-            } else if (!inQuotes && bracketDepth == 0 && c == separator) {
-                fields.add(cleanField(current.toString()));
+                brackets++;
+            } else if (!inQuotes && c == ']' && brackets > 0) {
+                brackets--;
+            } else if (!inQuotes && brackets == 0 && c == separator) {
+                fields.add(clean(current.toString()));
                 current.setLength(0);
                 continue;
             }
             current.append(c);
         }
-        fields.add(cleanField(current.toString()));
+        fields.add(clean(current.toString()));
         return fields;
     }
 
-    private static String cleanField(String raw) {
-        String value = raw.strip();
-        if (value.length() >= 2 && value.startsWith("[") && value.endsWith("]")) {
-            return value.substring(1, value.length() - 1).strip();
+    private static String clean(String raw) {
+        String s = raw.strip();
+        if (s.length() >= 2 && s.startsWith("[") && s.endsWith("]")) {
+            return s.substring(1, s.length() - 1).strip();
         }
-        while (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
-            value = value.substring(1, value.length() - 1).replace("\"\"", "\"").strip();
+        while (s.length() >= 2 && s.startsWith("\"") && s.endsWith("\"")) {
+            s = s.substring(1, s.length() - 1).strip();
         }
-        return value;
+        return s;
     }
 
-    // ========================================================== import report
+    private static int parsePositiveInt(String text) {
+        try {
+            int n = Integer.parseInt(text);
+            return n > 0 ? n : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    private static Map<String, Student> copyStudentsWithoutCourses(List<Student> students) {
+        Map<String, Student> map = new LinkedHashMap<>();
+        for (Student s : students) {
+            map.put(s.getStudentId(), new Student(s.getStudentId()));
+        }
+        return map;
+    }
+
+    private static Charset defaultWindowsCharset() {
+        try {
+            Charset cs = Charset.forName(System.getProperty("native.encoding", "windows-1252"));
+            return cs.equals(StandardCharsets.UTF_8) ? Charset.forName("windows-1252") : cs;
+        } catch (IllegalArgumentException e) {
+            return Charset.forName("windows-1252");
+        }
+    }
+
+    // --- Import report ---
 
     public static class ImportReport<T> {
-
         private final String kind;
         private final String fileName;
         private final List<T> records = new ArrayList<>();
@@ -507,45 +419,13 @@ public class CSVImporter {
             messages.add(fileName + ", line " + lineNumber + ": " + reason);
         }
 
-        void addConsistencyMessages(List<String> consistencyMessages) {
-            messages.addAll(consistencyMessages);
-        }
-
-        public String getKind() {
-            return kind;
-        }
-
-        public String getFileName() {
-            return fileName;
-        }
-
-        public List<T> getRecords() {
-            return Collections.unmodifiableList(records);
-        }
-
-        public int getAcceptedCount() {
-            return records.size();
-        }
-
-        public int getRejectedCount() {
-            return rejectedCount;
-        }
-
-        public List<String> getMessages() {
-            return Collections.unmodifiableList(messages);
-        }
-
-        public boolean hasProblems() {
-            return !messages.isEmpty();
-        }
-
+        public List<T> getRecords() { return Collections.unmodifiableList(records); }
+        public List<String> getMessages() { return Collections.unmodifiableList(messages); }
+        public int getAcceptedCount() { return records.size(); }
+        public int getRejectedCount() { return rejectedCount; }
+        public boolean hasProblems() { return !messages.isEmpty(); }
         public String getSummary() {
-            return kind + ": " + getAcceptedCount() + " accepted, " + rejectedCount + " rejected";
-        }
-
-        @Override
-        public String toString() {
-            return getSummary();
+            return kind + ": " + records.size() + " accepted, " + rejectedCount + " rejected";
         }
     }
 }
