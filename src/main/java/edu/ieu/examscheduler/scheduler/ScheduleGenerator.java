@@ -6,13 +6,16 @@ import edu.ieu.examscheduler.model.Course;
 import edu.ieu.examscheduler.model.Exam;
 import edu.ieu.examscheduler.model.ExamPeriod;
 import edu.ieu.examscheduler.model.Schedule;
+import edu.ieu.examscheduler.model.Student;
 import edu.ieu.examscheduler.model.TimeSlot;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class ScheduleGenerator {
 
@@ -27,6 +30,7 @@ public class ScheduleGenerator {
     private Schedule currentSchedule;
     private long deadline;
     private boolean timeLimitReached;
+    private List<String> lastValidationMessages = new ArrayList<>();
 
     public ScheduleGenerator() {
         this(new ConstraintValidator(), DEFAULT_TIME_LIMIT_MS);
@@ -50,6 +54,7 @@ public class ScheduleGenerator {
         this.classrooms = new ArrayList<>(rooms);
         this.currentSchedule = new Schedule(period);
         this.timeLimitReached = false;
+        this.lastValidationMessages = new ArrayList<>();
 
         // fail-first
         this.examsToPlace = new ArrayList<>();
@@ -59,10 +64,20 @@ public class ScheduleGenerator {
         examsToPlace.sort(Comparator.comparingInt((Exam e) -> e.getCourse().getStudentCount()).reversed());
 
         this.deadline = System.currentTimeMillis() + timeLimitMs;
-        if (backtrack(0, currentSchedule)) {
-            return currentSchedule;
+        if (!backtrack(0, currentSchedule)) {
+            return null;
         }
-        return null;
+        seatAllStudents(currentSchedule);
+        // final check
+        lastValidationMessages = validator.validateSchedule(currentSchedule);
+        if (!lastValidationMessages.isEmpty()) {
+            return null;
+        }
+        return currentSchedule;
+    }
+
+    public List<String> getLastValidationMessages() {
+        return lastValidationMessages;
     }
 
     public boolean isTimeLimitReached() {
@@ -100,16 +115,22 @@ public class ScheduleGenerator {
     }
 
     private List<Classroom> selectClassrooms(Course c, TimeSlot t) {
-        List<Classroom> used = new ArrayList<>();
+        Set<Classroom> used = new HashSet<>();
         for (Exam e : currentSchedule.getExamsByTimeSlot(t)) {
             used.addAll(e.getClassrooms());
         }
+        List<Classroom> free = new ArrayList<>();
+        for (Classroom room : classrooms) {
+            if (!used.contains(room)) {
+                free.add(room);
+            }
+        }
+        free.sort(Comparator.comparingInt(Classroom::getCapacity).reversed()
+                .thenComparing(Classroom::getName));
+
         List<Classroom> chosen = new ArrayList<>();
         int seats = 0;
-        for (Classroom room : classrooms) {
-            if (used.contains(room)) {
-                continue;
-            }
+        for (Classroom room : free) {
             chosen.add(room);
             seats += room.getCapacity();
             if (seats >= c.getStudentCount()) {
@@ -117,6 +138,27 @@ public class ScheduleGenerator {
             }
         }
         return null;
+    }
+
+    private void seatAllStudents(Schedule s) {
+        for (Exam e : s.getExams()) {
+            seatStudents(e);
+        }
+    }
+
+    public void seatStudents(Exam e) {
+        List<Student> students = new ArrayList<>(e.getCourse().getRegisteredStudents());
+        students.sort(Comparator.comparing(Student::getStudentId));
+
+        Map<Student, Classroom> seating = new HashMap<>();
+        int next = 0;
+        for (Classroom room : e.getClassrooms()) {
+            for (int seat = 0; seat < room.getCapacity() && next < students.size(); seat++) {
+                seating.put(students.get(next), room);
+                next++;
+            }
+        }
+        e.setSeating(seating);
     }
 
     private List<TimeSlot> slotsLeastBusyDayFirst(Schedule s) {
