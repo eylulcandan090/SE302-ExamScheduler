@@ -29,34 +29,19 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional shortcuts:"
 
 [Files]
-Source: "..\target\exam-scheduler.jar"; DestDir: "{app}"; Flags: ignoreversion
-Source: "ExamScheduler.vbs"; DestDir: "{app}"; Flags: ignoreversion
+; Application folder made by jpackage (contains ExamScheduler.exe and its own Java 21 runtime)
+Source: "..\target\dist\ExamScheduler\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; The user manual is added here when it exists (Help menu, FR11):
 ; Source: "..\docs\UserManual.pdf"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Exam Scheduler"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\ExamScheduler.vbs"""; WorkingDir: "{app}"
+Name: "{group}\Exam Scheduler"; Filename: "{app}\ExamScheduler.exe"; WorkingDir: "{app}"
 Name: "{group}\Uninstall Exam Scheduler"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Exam Scheduler"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\ExamScheduler.vbs"""; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\Exam Scheduler"; Filename: "{app}\ExamScheduler.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{sys}\wscript.exe"; Parameters: """{app}\ExamScheduler.vbs"""; Description: "Start Exam Scheduler"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\ExamScheduler.exe"; Description: "Start Exam Scheduler"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; The database in %APPDATA%\ExamScheduler is the user's data and is kept on purpose.
 Type: filesandordirs; Name: "{app}"
-
-[Code]
-function InitializeSetup(): Boolean;
-var
-  ResultCode: Integer;
-begin
-  Result := True;
-  if not Exec(ExpandConstant('{cmd}'), '/C java -version', '', SW_HIDE, ewWaitUntilTerminated, ResultCode)
-     or (ResultCode <> 0) then
-  begin
-    Result := MsgBox('Java was not found on this computer. Exam Scheduler needs Java 21 or newer.' + #13#10 +
-      'You can install the setup now and install Java afterwards. Continue?',
-      mbConfirmation, MB_YESNO) = IDYES;
-  end;
-end;
