@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Exam Scheduler - User Manual</title>
+<style>
+  body { font-family: Segoe UI, Arial, sans-serif; margin: 24px; line-height: 1.5; color: #222; }
+  h1 { color: #1f4e79; } h2 { color: #1f4e79; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+  code { background: #f2f2f2; padding: 1px 4px; } .note { background: #fff4cc; padding: 8px; }
+</style>
+</head>
+<body>
+<h1>Exam Scheduler - User Manual</h1>
+<p>This manual explains step by step how to create an exam schedule. No technical knowledge is needed.</p>
+
+<h2>1. Import the CSV files</h2>
+<ol>
+  <li>Click <b>Import CSV</b> in the toolbar (or <b>File &gt; Import CSV...</b>).</li>
+  <li>Choose the kind of file: <b>Classrooms</b> and <b>Course Registrations</b> are required.
+      <b>Courses</b> and <b>Students</b> are optional and are only used to check the data.</li>
+  <li>Select the <code>.csv</code> file.</li>
+  <li>If data of this kind already exists, confirm that it will be replaced.</li>
+  <li>An <b>Import Summary</b> shows how many records were accepted and lists every problem with
+      file name, line number and reason.</li>
+</ol>
+<p class="note">Rejected records are not used for scheduling. Fix the file and import it again.</p>
+
+<h2>2. Define the exam period</h2>
+<ol>
+  <li>Click <b>Exam Period</b>.</li>
+  <li>Enter the number of days and the number of slots per day.</li>
+  <li>Enter a start time (HH:MM) for each slot. Times must increase during the day.</li>
+  <li>Click <b>Save</b>.</li>
+</ol>
+
+<h2>3. Generate the schedule</h2>
+<p>Click <b>Generate Schedule</b>. If a schedule already exists you must confirm, because a new schedule
+replaces the old one. If no valid schedule can be found, a message explains why; try adding more days or slots.</p>
+<p>The following rules are always respected: no student has two exams at the same time, no student has exams in
+consecutive slots, no student has more than two exams per day, a classroom holds one exam at a time, and every
+student has a seat.</p>
+
+<h2>4. View the schedule</h2>
+<p>Use the four tabs. Select an item in the left list (use the search box for long lists).</p>
+<ul>
+  <li><b>By Course</b> - day, slot, start time and classroom(s) of one course.</li>
+  <li><b>By Classroom</b> - every slot of the period; unused slots are shown as <i>Free</i>.</li>
+  <li><b>By Student</b> - all exams of one student with the classroom where the student sits.</li>
+  <li><b>By Day</b> - the exams of one day, grouped by time slot.</li>
+</ul>
+<p>A yellow bar means the data or the exam period changed after the schedule was generated.
+Generate the schedule again.</p>
+
+<h2>5. Export the schedule</h2>
+<ol>
+  <li>Click <b>Export</b>.</li>
+  <li>Choose the view (course, classroom, student, day) and the format (CSV or PDF).</li>
+  <li>Choose the destination file with <b>Browse...</b> and confirm.</li>
+</ol>
+
+<h2>6. Your data is saved automatically</h2>
+<p>All data and the schedule are stored on your computer. When you restart the application, everything is
+as you left it. No internet connection is needed.</p>
+</body>
+</html>
