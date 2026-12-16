@@ -1,4 +1,4 @@
-package edu.ieu.examscheduler.Database;
+package edu.ieu.examscheduler.data;
 
 import edu.ieu.examscheduler.model.Classroom;
 import edu.ieu.examscheduler.model.Course;
@@ -26,10 +26,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-
-import edu.ieu.examscheduler.data.DataManager;
-
 
 
 /**
