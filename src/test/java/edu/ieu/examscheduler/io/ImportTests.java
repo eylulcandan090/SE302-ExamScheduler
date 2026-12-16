@@ -1,7 +1,6 @@
 package edu.ieu.examscheduler.io;
 
 import edu.ieu.examscheduler.data.DataManager;
-import edu.ieu.examscheduler.io.CSVImporter.ImportReport;
 import edu.ieu.examscheduler.model.Classroom;
 import edu.ieu.examscheduler.model.Course;
 import edu.ieu.examscheduler.model.Exam;
@@ -26,12 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for CSVImporter (classroom, course and student files),
- * reporting of invalid and inconsistent rows, and re-import / schedule outdated handling.
+ * Unit tests for CSVImporter covering FR1, FR12, FR13, FR21, and NFR7.
  */
 class ImportTests {
 
@@ -66,33 +63,33 @@ class ImportTests {
         return Path.of(url.toURI()).toString();
     }
 
-    // --------------------------------------------------------- classroom file
+    // --------------------------------------------------------- FR1: classroom file
 
     @Test
     void importSampleClassroomsFile() throws Exception {
-        ImportReport<Classroom> report = importer.importClassrooms(
-                sampleResource("sampleData_AllClassroomsAndTheirCapacities.csv"));
+        List<String> warnings = importer.importClassrooms(
+                sampleResource("sampleData_AllClassroomsAndTheirCapacities.csv"), dm);
 
-        assertEquals(10, report.getRecords().size());
-        assertEquals("Classroom_01", report.getRecords().get(0).getName());
-        assertEquals("Classroom_10", report.getRecords().get(9).getName());
-        assertEquals(40, report.getRecords().get(1).getCapacity());
-        assertEquals("Classrooms: 10 accepted, 0 rejected", report.getSummary());
-        assertFalse(report.hasProblems());
+        assertTrue(warnings.isEmpty());
+        assertEquals(10, dm.getClassrooms().size());
+        assertEquals("Classroom_01", dm.getClassrooms().get(0).getName());
+        assertEquals("Classroom_10", dm.getClassrooms().get(9).getName());
+        assertEquals(40, dm.getClassrooms().get(1).getCapacity());
     }
 
     @Test
     void importClassroomsSupportsCommaTabQuotesBomAndWindowsCodePage() throws Exception {
-        ImportReport<Classroom> comma = importer.importClassrooms(
-                writeFile("comma.csv", "Name,Capacity\n\"Room, A1\",\" 45 \"\nB_2,30\n"));
-        assertEquals(2, comma.getAcceptedCount());
-        assertEquals("Room, A1", comma.getRecords().get(0).getName());
-        assertEquals(45, comma.getRecords().get(0).getCapacity());
+        List<String> w1 = importer.importClassrooms(
+                writeFile("comma.csv", "Name,Capacity\n\"Room, A1\",\" 45 \"\nB_2,30\n"), dm);
+        assertTrue(w1.isEmpty());
+        assertEquals(2, dm.getClassrooms().size());
+        assertEquals("Room, A1", dm.getClassrooms().get(0).getName());
+        assertEquals(45, dm.getClassrooms().get(0).getCapacity());
 
-        ImportReport<Classroom> tab = importer.importClassrooms(
-                writeFile("tab.csv", "A_1\t20\nB_2\t35\n"));
-        assertEquals(2, tab.getAcceptedCount());
-        assertEquals(35, tab.getRecords().get(1).getCapacity());
+        List<String> w2 = importer.importClassrooms(
+                writeFile("tab.csv", "A_1\t20\nB_2\t35\n"), dm);
+        assertTrue(w2.isEmpty());
+        assertEquals(35, dm.getClassrooms().get(1).getCapacity());
 
         byte[] bom = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
         byte[] utf8 = "Derslik_Ç1;40\n".getBytes(StandardCharsets.UTF_8);
@@ -101,180 +98,155 @@ class ImportTests {
         System.arraycopy(utf8, 0, withBom, bom.length, utf8.length);
         Path bomFile = tempDir.resolve("bom.csv");
         Files.write(bomFile, withBom);
-        assertEquals("Derslik_Ç1", importer.importClassrooms(bomFile.toString()).getRecords().get(0).getName());
+        assertTrue(importer.importClassrooms(bomFile.toString(), dm).isEmpty());
+        assertEquals("Derslik_Ç1", dm.getClassrooms().get(0).getName());
 
         Path ansiFile = tempDir.resolve("ansi.csv");
         Files.write(ansiFile, "Sınıf_Ç1;40\n".getBytes(WINDOWS_1254));
-        assertEquals("Sınıf_Ç1", importer.importClassrooms(ansiFile.toString()).getRecords().get(0).getName());
+        assertTrue(importer.importClassrooms(ansiFile.toString(), dm).isEmpty());
+        assertEquals("Sınıf_Ç1", dm.getClassrooms().get(0).getName());
     }
+
+    // ----------------------------------------- FR1: courses, students & attendance
+
+    @Test
+    void importSampleCoursesStudentsAndAttendanceLists() throws Exception {
+        assertTrue(importer.importCourses(sampleResource("sampleData_AllCourses.csv"), dm).isEmpty());
+        assertEquals(20, dm.getCourses().size());
+        assertEquals("CourseCode_01", dm.getCourses().get(0).getCourseCode());
+
+        assertTrue(importer.importStudents(sampleResource("sampleData_AllStudents.csv"), dm).isEmpty());
+        assertEquals(250, dm.getStudents().size());
+        assertEquals("Std_ID_001", dm.getStudents().get(0).getStudentId());
+
+        List<String> warnings = importer.importAttendanceLists(
+                sampleResource("sampleData_AllAttendanceLists.csv"), dm);
+        assertTrue(warnings.isEmpty());
+        assertEquals(20, dm.getCourses().size());
+        assertEquals(250, dm.getStudents().size());
+        assertEquals(40, dm.getCourses().get(0).getStudentCount());
+        assertTrue(dm.getCourses().get(0).getRegisteredStudents().contains(new Student("Std_ID_170")));
+    }
+
+    @Test
+    void importAttendanceListsStandaloneAndSingleLineFormat() throws Exception {
+        // Standalone without importing separate courses/students files first
+        List<String> warnings = importer.importAttendanceLists(
+                sampleResource("sampleData_AllAttendanceLists.csv"), dm);
+        assertTrue(warnings.isEmpty());
+        assertEquals(20, dm.getCourses().size());
+        assertEquals(40, dm.getCourses().get(0).getStudentCount());
+        assertFalse(dm.getStudents().isEmpty());
+
+        // Single-line format: CourseCode;Std_1,Std_2
+        String singleLine = "CourseCode_01;Std_ID_001,Std_ID_002\nCourseCode_02;['Std_ID_002', 'Std_ID_003']\n";
+        List<String> w2 = importer.importAttendanceLists(writeFile("single.csv", singleLine), dm);
+        assertTrue(w2.isEmpty());
+        assertEquals(2, dm.getCourses().size());
+        assertEquals(3, dm.getStudents().size());
+        assertEquals(2, dm.getCourses().get(0).getStudentCount());
+        assertEquals(2, dm.getCourses().get(1).getStudentCount());
+    }
+
+    // ----------------------------------------- FR12 & NFR7: validation & no crashes
 
     @Test
     void importClassroomsRejectsInvalidRowsAndReportsLineNumbers() throws Exception {
         String content = String.join("\n",
                 "Classroom_01;40",    // line 1
-                "Classroom_02;40",    // line 2
-                "Classroom_03;40",    // line 3
+                "Classroom_02",       // line 2: too few fields
+                " ;30",               // line 3: empty name
                 "Classroom_04;abc",   // line 4: invalid capacity
-                "Classroom_05;40",    // line 5
-                "",                   // line 6: blank
-                "Classroom_06;40",    // line 7
-                "",                   // line 8: blank
-                "Classroom_07;40",    // line 9
-                "Classroom_08;40",    // line 10
-                "Classroom_09;40",    // line 11
-                "Classroom_07;50");   // line 12: duplicate
+                "Classroom_05;0",     // line 5: zero capacity
+                "Classroom_06;-10",   // line 6: negative capacity
+                "Classroom_07;",      // line 7: missing capacity
+                "Classroom_01;50");   // line 8: duplicate
 
-        ImportReport<Classroom> report = importer.importClassrooms(writeFile("classrooms.csv", content));
+        List<String> warnings = importer.importClassrooms(writeFile("bad_rooms.csv", content), dm);
 
-        assertEquals(8, report.getAcceptedCount());
-        assertEquals(2, report.getRejectedCount());
-        assertEquals("Classrooms: 8 accepted, 2 rejected", report.getSummary());
-        assertEquals(List.of(
-                "classrooms.csv, line 4: The capacity of Classroom_04 must be a positive whole number, but abc was found.",
-                "classrooms.csv, line 12: The classroom Classroom_07 appears more than once in the file. "
-                        + "It was already defined in line 9, so line 12 is rejected."),
-                report.getMessages());
-
-        Classroom room7 = report.getRecords().stream()
-                .filter(c -> c.getName().equals("Classroom_07")).findFirst().orElseThrow();
-        assertEquals(40, room7.getCapacity());
+        assertEquals(1, dm.getClassrooms().size());
+        assertEquals(40, dm.getClassrooms().get(0).getCapacity());
+        assertEquals(7, warnings.size());
+        assertTrue(warnings.get(0).contains("line 2"));
+        assertTrue(warnings.get(1).contains("line 3"));
+        assertTrue(warnings.get(2).contains("line 4"));
+        assertTrue(warnings.get(3).contains("line 5"));
+        assertTrue(warnings.get(4).contains("line 6"));
+        assertTrue(warnings.get(5).contains("line 7"));
+        assertTrue(warnings.get(6).contains("line 8"));
     }
 
     @Test
-    void importClassroomsRejectsTooFewFieldsEmptyNameAndNonPositiveCapacity() throws Exception {
-        String content = String.join("\n",
-                "Classroom_01;40",
-                "Classroom_02",       // too few fields
-                " ;30",               // empty name
-                "Classroom_04;0",     // zero capacity
-                "Classroom_05;-10",   // negative capacity
-                "Classroom_06;");     // missing capacity
+    void invalidOrMissingFilesReturnWarningsWithoutCrashingAndKeepExistingData() throws Exception {
+        importer.importClassrooms(writeFile("rooms.csv", "Classroom_01;40\n"), dm);
 
-        ImportReport<Classroom> report = importer.importClassrooms(writeFile("bad.csv", content));
+        assertFalse(importer.importClassrooms(null, dm).isEmpty());
+        assertFalse(importer.importClassrooms("   ", dm).isEmpty());
+        assertFalse(importer.importClassrooms(tempDir.resolve("missing.csv").toString(), dm).isEmpty());
+        assertFalse(importer.importClassrooms(writeFile("empty.csv", ""), dm).isEmpty());
+        assertFalse(importer.importClassrooms(writeFile("header.csv", "Name;Capacity\n\n"), dm).isEmpty());
+        assertFalse(importer.importClassrooms(writeFile("all_bad.csv", "RoomA;-5\nRoomB;abc\n"), dm).isEmpty());
 
-        assertEquals(1, report.getAcceptedCount());
-        assertEquals(5, report.getRejectedCount());
-        assertTrue(report.getMessages().get(0).contains("line 2"));
-        assertTrue(report.getMessages().get(1).contains("line 3"));
-        assertTrue(report.getMessages().get(2).contains("line 4"));
-        assertTrue(report.getMessages().get(3).contains("line 5"));
-        assertTrue(report.getMessages().get(4).contains("line 6"));
+        // Existing valid data must remain intact
+        assertEquals(1, dm.getClassrooms().size());
+        assertEquals("Classroom_01", dm.getClassrooms().get(0).getName());
     }
 
     @Test
-    void unreadableOrEmptyFileThrowsIOException() throws Exception {
-        assertThrows(IOException.class, () -> importer.importClassrooms(tempDir.resolve("missing.csv").toString()));
-        assertThrows(IOException.class, () -> importer.importClassrooms(writeFile("empty.csv", "")));
-        assertThrows(IOException.class, () -> importer.importClassrooms(writeFile("header.csv", "Name;Capacity\n\n")));
-    }
+    void importAttendanceListsWarnsOnDuplicatesUnknownItemsAndEmptyCourses() throws Exception {
+        importer.importCourses(writeFile("courses.csv", "CourseCode_01\nCourseCode_02\n"), dm);
+        importer.importStudents(writeFile("students.csv", "Std_ID_001\n"), dm);
 
-    // -------------------------------------------------- course & student files
+        String attendance = String.join("\n",
+                "CourseCode_01",
+                "['Std_ID_001', 'Std_ID_001', 'Std_ID_999']",
+                "CourseCode_99",
+                "['Std_ID_001']");
 
-    @Test
-    void importSampleCoursesAndStudentsFiles() throws Exception {
-        ImportReport<Course> courses = importer.importCourses(sampleResource("sampleData_AllCourses.csv"));
-        ImportReport<Student> students = importer.importStudents(sampleResource("sampleData_AllStudents.csv"));
-
-        assertEquals(20, courses.getAcceptedCount());
-        assertEquals(0, courses.getRejectedCount());
-        assertEquals("CourseCode_01", courses.getRecords().get(0).getCourseCode());
-        assertEquals("CourseCode_20", courses.getRecords().get(19).getCourseCode());
-
-        assertEquals(250, students.getAcceptedCount());
-        assertEquals(0, students.getRejectedCount());
-        assertEquals("Std_ID_001", students.getRecords().get(0).getStudentId());
-        assertEquals("Std_ID_250", students.getRecords().get(249).getStudentId());
-    }
-
-    @Test
-    void importCoursesAndStudentsRejectDuplicates() throws Exception {
-        ImportReport<Course> courses = importer.importCourses(
-                writeFile("courses.csv", "Course\nCourseCode_01\nCourseCode_02\nCourseCode_01\n"));
-        assertEquals(2, courses.getAcceptedCount());
-        assertEquals(1, courses.getRejectedCount());
-        assertEquals("Courses: 2 accepted, 1 rejected", courses.getSummary());
-        assertTrue(courses.getMessages().get(0).contains("line 2"));
-        assertTrue(courses.getMessages().get(0).contains("line 4"));
-
-        ImportReport<Student> students = importer.importStudents(
-                writeFile("students.csv", "Std_ID_001\nStd_ID_002\nStd_ID_001\n"));
-        assertEquals(2, students.getAcceptedCount());
-        assertEquals(1, students.getRejectedCount());
-        assertEquals("Students: 2 accepted, 1 rejected", students.getSummary());
-        assertTrue(students.getMessages().get(0).contains("line 1"));
-        assertTrue(students.getMessages().get(0).contains("line 3"));
-    }
-
-    // -------------------------------------- consistency checks (validateImportData)
-
-    @Test
-    void validateImportDataRejectsUnknownCourseAndUnknownStudentAndWarnsEmptyCourse() throws Exception {
-        importer.reimportCourses(writeFile("courses.csv", "CourseCode_01\nCourseCode_02\n"), dm);
-        importer.reimportStudents(writeFile("students.csv", "Std_ID_001\n"), dm);
-
-        Course c1 = dm.getCourses().get(0);
-        Student s1 = dm.getStudents().get(0);
-        Student unknownStudent = new Student("Std_ID_999");
-        c1.addStudent(s1);
-        s1.addCourse(c1);
-        c1.addStudent(unknownStudent);
-        unknownStudent.addCourse(c1);
-
-        Course unknownCourse = new Course("CourseCode_99");
-        unknownCourse.addStudent(s1);
-        s1.addCourse(unknownCourse);
-        dm.setCourses(List.of(c1, dm.getCourses().get(1), unknownCourse));
-
-        List<String> messages = importer.validateImportData(dm);
+        List<String> warnings = importer.importAttendanceLists(writeFile("att.csv", attendance), dm);
 
         assertEquals(2, dm.getCourses().size());
-        assertFalse(dm.getCourses().contains(unknownCourse));
-        assertEquals(List.of(s1), dm.getCourses().get(0).getRegisteredStudents());
-        assertEquals(3, messages.size());
-        assertTrue(messages.stream().anyMatch(m -> m.contains("CourseCode_99")));
-        assertTrue(messages.stream().anyMatch(m -> m.contains("Std_ID_999")));
-        assertTrue(messages.stream().anyMatch(m -> m.contains("Warning") && m.contains("CourseCode_02")));
-    }
-
-    @Test
-    void validateImportDataSkipsOptionalChecksWhenOptionalFilesNotImported() {
-        Course c1 = new Course("CourseCode_01");
-        Student s1 = new Student("Std_ID_001");
-        c1.addStudent(s1);
-        s1.addCourse(c1);
-        dm.setCourses(List.of(c1));
-        dm.setStudents(List.of(s1));
-
-        List<String> messages = importer.validateImportData(dm);
-
-        assertTrue(messages.isEmpty());
-        assertEquals(1, dm.getCourses().size());
         assertEquals(1, dm.getCourses().get(0).getStudentCount());
+        assertEquals(0, dm.getCourses().get(1).getStudentCount());
+        assertTrue(warnings.stream().anyMatch(m -> m.contains("Duplicate student") && m.contains("Std_ID_001")));
+        assertTrue(warnings.stream().anyMatch(m -> m.contains("Std_ID_999")));
+        assertTrue(warnings.stream().anyMatch(m -> m.contains("CourseCode_99")));
+        assertTrue(warnings.stream().anyMatch(m -> m.contains("CourseCode_02") && m.contains("no registered students")));
     }
 
-    // ----------------------------- re-import and marking schedule as outdated
+    @Test
+    void validateImportDataChecksMissingDataEmptyCoursesAndCapacity() throws Exception {
+        List<String> emptyWarnings = importer.validateImportData(dm);
+        assertEquals(2, emptyWarnings.size());
+
+        importer.importClassrooms(writeFile("small_room.csv", "Room_1;2\n"), dm);
+        importer.importAttendanceLists(
+                writeFile("att.csv", "Course_1\n['S1', 'S2', 'S3']\nCourse_2\n[]\n"), dm);
+
+        List<String> warnings = importer.validateImportData(dm);
+        assertTrue(warnings.stream().anyMatch(m -> m.contains("Course_1") && m.contains("exceeds total classroom capacity")));
+        assertTrue(warnings.stream().anyMatch(m -> m.contains("Course_2") && m.contains("no registered students")));
+    }
+
+    // ----------------------------- FR13 & FR21: re-import & schedule outdated
 
     @Test
-    void reimportingClassroomsUpdatesCapacityAndMarksScheduleOutdated() throws Exception {
-        Classroom room1 = new Classroom("Classroom_01", 40);
-        Course c1 = new Course("CourseCode_01");
-        Student s1 = new Student("Std_ID_001");
-        c1.addStudent(s1);
-        s1.addCourse(c1);
+    void reimportingClassroomsReplacesDataWithoutDuplicatesAndMarksScheduleOutdated() throws Exception {
+        importer.importClassrooms(writeFile("rooms_v1.csv", "Classroom_01;40\n"), dm);
+        importer.importAttendanceLists(writeFile("att.csv", "CourseCode_01\n['Std_ID_001']\n"), dm);
 
         ExamPeriod period = new ExamPeriod(2, 2, List.of(LocalTime.of(9, 0), LocalTime.of(13, 0)));
         dm.setExamPeriod(period);
-        dm.setClassrooms(List.of(room1));
-        dm.setCourses(List.of(c1));
-        dm.setStudents(List.of(s1));
-
         Schedule schedule = new Schedule(period);
-        schedule.addExam(new Exam(c1, new TimeSlot(1, 1, LocalTime.of(9, 0)), List.of(room1)));
+        schedule.addExam(new Exam(dm.getCourses().get(0),
+                new TimeSlot(1, 1, LocalTime.of(9, 0)), List.of(dm.getClassrooms().get(0))));
         dm.setCurrentSchedule(schedule);
         assertFalse(dm.getCurrentSchedule().isOutdated());
 
-        importer.reimportClassrooms(writeFile("rooms_v2.csv", "Classroom_01;30\nClassroom_02;50\n"), dm);
+        List<String> warnings = importer.importClassrooms(
+                writeFile("rooms_v2.csv", "Classroom_01;30\nClassroom_02;50\n"), dm);
 
+        assertTrue(warnings.isEmpty());
         assertEquals(2, dm.getClassrooms().size());
         assertEquals(30, dm.getClassrooms().get(0).getCapacity());
         assertNotNull(dm.getCurrentSchedule());
@@ -283,57 +255,32 @@ class ImportTests {
 
     @Test
     void reimportingWithoutUsedClassroomDiscardsSchedule() throws Exception {
-        Classroom room1 = new Classroom("Classroom_01", 40);
-        Classroom room2 = new Classroom("Classroom_02", 40);
-        Course c1 = new Course("CourseCode_01");
+        importer.importClassrooms(writeFile("rooms_v1.csv", "Classroom_01;40\nClassroom_02;40\n"), dm);
+        importer.importAttendanceLists(writeFile("att.csv", "CourseCode_01\n['Std_ID_001']\n"), dm);
+
         ExamPeriod period = new ExamPeriod(2, 2, List.of(LocalTime.of(9, 0), LocalTime.of(13, 0)));
         dm.setExamPeriod(period);
-        dm.setClassrooms(List.of(room1, room2));
-        dm.setCourses(List.of(c1));
-
         Schedule schedule = new Schedule(period);
-        schedule.addExam(new Exam(c1, new TimeSlot(1, 1, LocalTime.of(9, 0)), List.of(room1)));
+        schedule.addExam(new Exam(dm.getCourses().get(0),
+                new TimeSlot(1, 1, LocalTime.of(9, 0)), List.of(dm.getClassrooms().get(0))));
         dm.setCurrentSchedule(schedule);
 
-        importer.reimportClassrooms(writeFile("rooms_v2.csv", "Classroom_02;40\n"), dm);
-
+        importer.importClassrooms(writeFile("rooms_v2.csv", "Classroom_02;40\n"), dm);
         assertNull(dm.getCurrentSchedule());
     }
 
     @Test
-    void reimportingCoursesAndStudentsPreservesRegistrationsAndRemovesDeletedItems() throws Exception {
-        Course c1 = new Course("CourseCode_01");
-        Course c2 = new Course("CourseCode_02");
-        Student s1 = new Student("Std_ID_001");
-        Student s2 = new Student("Std_ID_002");
-        c1.addStudent(s1);
-        c1.addStudent(s2);
-        s1.addCourse(c1);
-        s2.addCourse(c1);
-        c2.addStudent(s1);
-        s1.addCourse(c2);
+    void reimportingCoursesAndStudentsReplacesDataAndPreservesSurvivingRegistrations() throws Exception {
+        importer.importAttendanceLists(writeFile("att.csv",
+                "CourseCode_01\n['Std_ID_001', 'Std_ID_002']\nCourseCode_02\n['Std_ID_001']\n"), dm);
 
-        dm.setCourses(List.of(c1, c2));
-        dm.setStudents(List.of(s1, s2));
-
-        importer.reimportCourses(writeFile("courses_v2.csv", "CourseCode_01\nCourseCode_03\n"), dm);
+        importer.importCourses(writeFile("courses_v2.csv", "CourseCode_01\nCourseCode_03\n"), dm);
         assertEquals(2, dm.getCourses().size());
         assertEquals(2, dm.getCourses().get(0).getStudentCount());
-        assertFalse(dm.getStudents().get(0).getCourses().contains(c2));
+        assertFalse(dm.getStudents().get(0).getCourses().contains(new Course("CourseCode_02")));
 
-        importer.reimportStudents(writeFile("students_v2.csv", "Std_ID_001\nStd_ID_003\n"), dm);
+        importer.importStudents(writeFile("students_v2.csv", "Std_ID_001\nStd_ID_003\n"), dm);
         assertEquals(2, dm.getStudents().size());
-        assertEquals(List.of(s1), dm.getCourses().get(0).getRegisteredStudents());
-    }
-
-    @Test
-    void failedReimportLeavesExistingDataUnchanged() throws Exception {
-        importer.reimportClassrooms(writeFile("rooms.csv", "Classroom_01;40\n"), dm);
-
-        assertThrows(IOException.class,
-                () -> importer.reimportClassrooms(tempDir.resolve("missing.csv").toString(), dm));
-
-        assertEquals(1, dm.getClassrooms().size());
-        assertEquals("Classroom_01", dm.getClassrooms().get(0).getName());
+        assertEquals(List.of(new Student("Std_ID_001")), dm.getCourses().get(0).getRegisteredStudents());
     }
 }
