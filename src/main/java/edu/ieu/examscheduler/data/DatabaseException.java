@@ -1,4 +1,4 @@
-package edu.ieu.examscheduler.Database;
+package edu.ieu.examscheduler.data;
 
 /**
  * Thrown when the embedded SQLite database cannot be opened, read or written.
