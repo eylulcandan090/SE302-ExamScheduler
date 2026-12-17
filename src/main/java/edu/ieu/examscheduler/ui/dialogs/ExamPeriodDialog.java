@@ -100,7 +100,8 @@ public final class ExamPeriodDialog {
                     return;
                 }
             }
-            // ASSUMPTION: ExamPeriod(int numberOfDays, int slotsPerDay, List<LocalTime> slotStartTimes)
+
+
             result[0] = new ExamPeriod(days, slots, times);
         });
 

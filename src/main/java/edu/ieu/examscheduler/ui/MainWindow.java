@@ -153,13 +153,14 @@ public class MainWindow {
                 return;
             }
         }
+               ScheduleGenerator generator = new ScheduleGenerator();
+                       Task<Schedule> task = new Task<Schedule>() {
+                           @Override
+                           protected Schedule call() throws Exception {
+                               return generator.generateSchedule(period);
+                           }
+                       };
 
-        Task<Schedule> task = new Task<>() {
-            @Override
-            protected Schedule call() {
-                return new ScheduleGenerator().generateSchedule(period);
-            }
-        };
         root.setDisable(true);
         statusLabel.setText("Generating schedule, please wait...");
 
@@ -168,9 +169,16 @@ public class MainWindow {
             Schedule result = task.getValue();
             if (result == null) {
                 refreshAll();
-                alert(Alert.AlertType.ERROR, "No valid schedule could be found with the current exam period. "
-                        + "Try adding more days or time slots. The previous schedule was not changed.");
-                return;
+
+                 List<String> report = generator.getReport();
+                             String message = "No valid schedule could be found with the current exam period.\n"
+                                     + (report != null && !report.isEmpty()
+                                         ? "\n" + String.join("\n", report) + "\n"
+                                         : "")
+                                     + "\nThe previous schedule was not changed.";
+
+            alert(Alert.AlertType.ERROR, message);
+                  return;
             }
             result.setOutdated(false);
             dm.setCurrentSchedule(result);

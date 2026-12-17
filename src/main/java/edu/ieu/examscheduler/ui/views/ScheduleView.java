@@ -1,6 +1,6 @@
 package edu.ieu.examscheduler.ui.views;
 
-
+import java.util.Locale;
 import edu.ieu.examscheduler.model.*;
 import edu.ieu.examscheduler.data.*;
 import javafx.beans.property.SimpleStringProperty;
@@ -73,8 +73,8 @@ public abstract class ScheduleView extends BorderPane {
 
         // behaviour
         search.textProperty().addListener((obs, old, text) -> {
-            String q = text == null ? "" : text.trim().toLowerCase();
-            filtered.setPredicate(s -> q.isEmpty() || s.toLowerCase().contains(q));
+            String q = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+            filtered.setPredicate(s -> q.isEmpty() || s.toLowerCase(Locale.ROOT).contains(q));
         });
         itemList.getSelectionModel().selectedItemProperty().addListener((obs, old, item) -> showRows());
     }
