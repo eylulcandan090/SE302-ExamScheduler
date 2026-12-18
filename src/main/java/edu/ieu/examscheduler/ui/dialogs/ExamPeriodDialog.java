@@ -4,9 +4,13 @@ import edu.ieu.examscheduler.data.*;
 import edu.ieu.examscheduler.model.*;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
@@ -30,9 +34,11 @@ public final class ExamPeriodDialog {
     public static boolean show(Window owner, DatabaseManager db) {
         DataManager dm = DataManager.getInstance();
         ExamPeriod current = dm.getExamPeriod();
+        boolean dark = isDarkTheme(owner);
 
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.initOwner(owner);
+        dialog.setResizable(true);
         applyTheme(dialog, owner);
 
         dialog.setTitle("Exam Period");
@@ -49,6 +55,7 @@ public final class ExamPeriodDialog {
         slotsSpinner.setEditable(true);
 
         VBox timesBox = new VBox(6);
+        timesBox.setPadding(new Insets(6, 10, 6, 6));
         List<TextField> timeFields = new ArrayList<>();
         List<String> previous = new ArrayList<>();
         if (current != null) {
@@ -58,14 +65,37 @@ public final class ExamPeriodDialog {
         }
         rebuildTimeFields(timesBox, timeFields, startSlots, previous);
         slotsSpinner.valueProperty().addListener((obs, old, n) -> {
+            if (n == null) {
+                return;
+            }
             List<String> keep = new ArrayList<>();
             timeFields.forEach(f -> keep.add(f.getText()));
             rebuildTimeFields(timesBox, timeFields, n, keep);
         });
 
+        ScrollPane timesScroll = new ScrollPane(timesBox);
+        timesScroll.setFitToWidth(true);
+        timesScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        timesScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        timesScroll.setPrefViewportHeight(210);
+        timesScroll.setPrefViewportWidth(210);
+        timesScroll.setPrefHeight(215);
+        timesScroll.setMinHeight(120);
+        timesScroll.setMinWidth(210);
+        timesScroll.setMaxWidth(Double.MAX_VALUE);
+        timesScroll.setMaxHeight(Double.MAX_VALUE);
+        timesScroll.setStyle("-fx-border-color: " + (dark ? "#3f3f46" : "#d6d3d1")
+                + "; -fx-border-radius: 6; -fx-background-radius: 6;");
+
+        Label timesLabel = new Label("Slot start times (HH:MM):");
+        GridPane.setValignment(timesLabel, VPos.TOP);
+        timesLabel.setPadding(new Insets(10, 0, 0, 0));
+
         Label error = new Label();
-        error.setStyle("-fx-text-fill: " + (isDarkTheme(owner) ? "#f87171" : "#b00020") + ";");
+        error.setStyle("-fx-text-fill: " + (dark ? "#f87171" : "#b00020") + ";");
         error.setWrapText(true);
+        error.setMaxWidth(Double.MAX_VALUE);
+        error.setMinHeight(Region.USE_PREF_SIZE);
 
         GridPane grid = new GridPane();
         grid.setHgap(10);
@@ -73,8 +103,10 @@ public final class ExamPeriodDialog {
         grid.setPadding(new Insets(12));
         grid.addRow(0, new Label("Number of days:"), daysSpinner);
         grid.addRow(1, new Label("Slots per day:"), slotsSpinner);
-        grid.add(new Label("Slot start times (HH:MM):"), 0, 2);
-        grid.add(timesBox, 1, 2);
+        grid.add(timesLabel, 0, 2);
+        grid.add(timesScroll, 1, 2);
+        GridPane.setVgrow(timesScroll, Priority.ALWAYS);
+        GridPane.setHgrow(timesScroll, Priority.ALWAYS);
         grid.add(error, 0, 3, 2, 1);
         dialog.getDialogPane().setContent(grid);
 
@@ -134,8 +166,12 @@ public final class ExamPeriodDialog {
             String text = i < keep.size() ? keep.get(i) : LocalTime.of(9, 0).plusHours(2L * i).toString();
             TextField f = new TextField(text);
             f.setPrefColumnCount(6);
+            Label slotLabel = new Label("Slot " + (i + 1) + ":");
+            slotLabel.setMinWidth(52);
+            HBox row = new HBox(8, slotLabel, f);
+            row.setAlignment(Pos.CENTER_LEFT);
+            box.getChildren().add(row);
             fields.add(f);
-            box.getChildren().add(new javafx.scene.layout.HBox(8, new Label("Slot " + (i + 1) + ":"), f));
         }
     }
 
