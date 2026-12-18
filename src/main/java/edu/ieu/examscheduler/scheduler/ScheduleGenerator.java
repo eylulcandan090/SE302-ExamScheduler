@@ -137,13 +137,39 @@ public class ScheduleGenerator {
         for (Exam e : currentSchedule.getExamsByTimeSlot(t)) {
             used.addAll(e.getClassrooms());
         }
+        Map<Classroom, Integer> usageCount = new HashMap<>();
+        for (Exam e : currentSchedule.getExams()) {
+            for (Classroom room : e.getClassrooms()) {
+                usageCount.merge(room, 1, Integer::sum);
+            }
+        }
         List<Classroom> free = new ArrayList<>();
         for (Classroom room : classrooms) {
             if (!used.contains(room)) {
                 free.add(room);
             }
         }
+
+        // Prefer a single free room that fits, picking the least-used room first.
+        List<Classroom> singleRoomCandidates = new ArrayList<>();
+        for (Classroom room : free) {
+            if (room.getCapacity() >= c.getStudentCount()) {
+                singleRoomCandidates.add(room);
+            }
+        }
+        if (!singleRoomCandidates.isEmpty()) {
+            singleRoomCandidates.sort(Comparator
+                    .comparingInt((Classroom r) -> usageCount.getOrDefault(r, 0))
+                    .thenComparing(Comparator.comparingInt(Classroom::getCapacity).reversed())
+                    .thenComparing(Classroom::getName));
+            List<Classroom> chosen = new ArrayList<>();
+            chosen.add(singleRoomCandidates.get(0));
+            return chosen;
+        }
+
+        // Otherwise combine free rooms (largest first, least-used on ties) to minimize splitting.
         free.sort(Comparator.comparingInt(Classroom::getCapacity).reversed()
+                .thenComparingInt((Classroom r) -> usageCount.getOrDefault(r, 0))
                 .thenComparing(Classroom::getName));
 
         List<Classroom> chosen = new ArrayList<>();
