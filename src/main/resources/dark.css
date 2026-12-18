@@ -97,6 +97,11 @@
     -fx-background-color: #9a4119;
 }
 
+.tool-bar .button:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
 /* General Buttons */
 .button {
     -fx-background-color: #27272a;
@@ -302,4 +307,80 @@
 
 .scroll-bar .thumb:hover {
     -fx-background-color: #71717a;
+}
+
+/* Messages & Logs Panel */
+.log-panel {
+    -fx-background-color: #202024;
+    -fx-border-color: transparent transparent transparent #3f3f46;
+    -fx-border-width: 0 0 0 1px;
+}
+
+.log-title {
+    -fx-text-fill: #f4f4f5;
+    -fx-font-size: 13.5px;
+    -fx-font-weight: bold;
+}
+
+.button.log-clear-button {
+    -fx-background-color: #27272a;
+    -fx-text-fill: #a1a1aa;
+    -fx-border-color: #3f3f46;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 3px 10px;
+    -fx-min-height: 24px;
+    -fx-cursor: hand;
+}
+
+.button.log-clear-button:hover {
+    -fx-background-color: #32241f;
+    -fx-border-color: #d46532;
+    -fx-text-fill: #f4f4f5;
+}
+
+.log-list {
+    -fx-background-color: #1f1f23;
+    -fx-border-color: #3f3f46;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+
+.log-list .list-cell {
+    -fx-background-color: #1f1f23;
+    -fx-text-fill: #e4e4e7;
+    -fx-font-size: 12px;
+    -fx-padding: 7px 9px;
+    -fx-border-color: transparent transparent #2f2f35 transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.log-list .list-cell:odd {
+    -fx-background-color: #242429;
+}
+
+.log-list .list-cell:selected {
+    -fx-background-color: #4a2819;
+    -fx-text-fill: #ffffff;
+}
+
+.log-list .list-cell:odd:empty,
+.log-list .list-cell:empty {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+
+.log-list .placeholder .label {
+    -fx-text-fill: #a1a1aa;
+}
+
+.status-bar {
+    -fx-background-color: #202024;
+    -fx-text-fill: #e4e4e7;
+    -fx-border-color: #3f3f46 transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+    -fx-font-size: 12.5px;
 }

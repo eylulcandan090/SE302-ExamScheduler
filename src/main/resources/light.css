@@ -61,6 +61,10 @@
     -fx-spacing: 10px;
 }
 
+.tool-bar .separator:vertical .line {
+    -fx-border-color: #d6d3d1;
+}
+
 .tool-bar .button {
     -fx-background-color: #b85020;
     -fx-text-fill: #ffffff;
@@ -70,7 +74,7 @@
     -fx-min-height: 36px;
     -fx-background-radius: 8px;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, rgba(39, 39, 42, 0.18), 4, 0, 0, 1);
+    -fx-effect: dropshadow(gaussian, rgba(184, 80, 32, 0.28), 4, 0, 0, 1);
 }
 
 .tool-bar .button:hover {
@@ -79,6 +83,11 @@
 
 .tool-bar .button:pressed {
     -fx-background-color: #7c3413;
+}
+
+.tool-bar .button:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
 }
 
 /* General Buttons */
@@ -199,4 +208,76 @@
 .text-field:focused {
     -fx-border-color: #b85020;
     -fx-border-width: 1.5px;
+}
+
+/* Messages & Logs Panel */
+.log-panel {
+    -fx-background-color: #f4f2f0;
+    -fx-border-color: transparent transparent transparent #d6d3d1;
+    -fx-border-width: 0 0 0 1px;
+}
+
+.log-title {
+    -fx-text-fill: #27272a;
+    -fx-font-size: 13.5px;
+    -fx-font-weight: bold;
+}
+
+.button.log-clear-button {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #52525b;
+    -fx-border-color: #d6d3d1;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 3px 10px;
+    -fx-min-height: 24px;
+    -fx-cursor: hand;
+}
+
+.button.log-clear-button:hover {
+    -fx-background-color: #faf3ee;
+    -fx-border-color: #b85020;
+    -fx-text-fill: #27272a;
+}
+
+.log-list {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d6d3d1;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+
+.log-list .list-cell {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #27272a;
+    -fx-font-size: 12px;
+    -fx-padding: 7px 9px;
+    -fx-border-color: transparent transparent #efedea transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.log-list .list-cell:odd {
+    -fx-background-color: #faf9f7;
+}
+
+.log-list .list-cell:selected {
+    -fx-background-color: #f1e4dc;
+    -fx-text-fill: #18181b;
+}
+
+.log-list .list-cell:odd:empty,
+.log-list .list-cell:empty {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+
+.status-bar {
+    -fx-background-color: #f4f2f0;
+    -fx-text-fill: #27272a;
+    -fx-border-color: #d6d3d1 transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+    -fx-font-size: 12.5px;
 }
