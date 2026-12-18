@@ -43,7 +43,12 @@ public class MainWindow {
 
     public void show() {
         stage.setTitle("Exam Scheduler");
-        stage.setScene(new Scene(root, 1100, 700));
+
+        Scene scene = new Scene(root, 1100, 700);
+        if (MainWindow.class.getResource("/light.css") != null) {
+            scene.getStylesheets().add(MainWindow.class.getResource("/light.css").toExternalForm());
+        }
+        stage.setScene(scene);
         stage.show();
     }
 
@@ -64,9 +69,17 @@ public class MainWindow {
         generateItem.setOnAction(e -> doGenerate());
         Menu scheduleMenu = new Menu("Schedule", null, periodItem, generateItem);
 
-        MenuBar menuBar = new MenuBar(fileMenu, scheduleMenu, HelpMenu.create(stage));
+          CheckMenuItem darkModeItem = new CheckMenuItem("Dark Mode");
+                  darkModeItem.setOnAction(e -> applyTheme(stage.getScene(), darkModeItem.isSelected()));
+                  Menu viewMenu = new Menu("View", null, darkModeItem);
 
-        // ---- toolbar
+
+
+
+
+                 MenuBar menuBar = new MenuBar(fileMenu, scheduleMenu, viewMenu, HelpMenu.create(stage));
+
+         // ---- toolbar
         Button importButton = new Button("Import CSV");
         importButton.setOnAction(e -> doImport());
         Button periodButton = new Button("Exam Period");
@@ -207,4 +220,14 @@ public class MainWindow {
         a.initOwner(stage);
         a.showAndWait();
     }
-}
+        private void applyTheme(Scene targetScene, boolean dark) {
+                if (targetScene == null) {
+                    return;
+                }
+                String css = dark ? "/dark.css" : "/light.css";
+                if (MainWindow.class.getResource(css) != null) {
+                    targetScene.getStylesheets().clear();
+                    targetScene.getStylesheets().add(MainWindow.class.getResource(css).toExternalForm());
+                }
+            }
+   }

@@ -1,0 +1,202 @@
+
+
+.root {
+    -fx-font-family: "System";
+    -fx-font-size: 13px;
+    -fx-base: #f2f0ee;
+    -fx-background: #f7f5f3;
+    -fx-control-inner-background: #ffffff;
+    -fx-accent: #b85020;
+    -fx-focus-color: #b85020;
+    -fx-faint-focus-color: rgba(184, 80, 32, 0.14);
+}
+
+/* Top Menu Bar */
+.menu-bar {
+    -fx-background-color: #27272a;
+    -fx-padding: 3px 8px;
+}
+
+.menu-bar > .container > .menu-button > .label {
+    -fx-text-fill: #f4f4f5;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 4px 8px;
+}
+
+.menu-bar > .container > .menu-button:hover,
+.menu-bar > .container > .menu-button:showing {
+    -fx-background-color: #3f3f46;
+    -fx-background-radius: 6px;
+}
+
+.menu-bar .context-menu {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d6d3d1;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 4px;
+}
+
+.menu-bar .menu-item .label {
+    -fx-text-fill: #27272a;
+    -fx-font-weight: normal;
+}
+
+.menu-bar .menu-item:focused {
+    -fx-background-color: #b85020;
+    -fx-background-radius: 4px;
+}
+
+.menu-bar .menu-item:focused .label {
+    -fx-text-fill: #ffffff;
+}
+
+/* Toolbar & Larger Action Buttons */
+.tool-bar {
+    -fx-background-color: #f4f2f0;
+    -fx-border-color: transparent transparent #d6d3d1 transparent;
+    -fx-border-width: 0 0 1px 0;
+    -fx-padding: 10px 14px;
+    -fx-spacing: 10px;
+}
+
+.tool-bar .button {
+    -fx-background-color: #b85020;
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 13.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 9px 18px;
+    -fx-min-height: 36px;
+    -fx-background-radius: 8px;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(39, 39, 42, 0.18), 4, 0, 0, 1);
+}
+
+.tool-bar .button:hover {
+    -fx-background-color: #9a4119;
+}
+
+.tool-bar .button:pressed {
+    -fx-background-color: #7c3413;
+}
+
+/* General Buttons */
+.button {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #27272a;
+    -fx-border-color: #d8a388;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+    -fx-background-radius: 7px;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 8px 16px;
+    -fx-min-height: 34px;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: #faf3ee;
+    -fx-border-color: #b85020;
+}
+
+.button:pressed {
+    -fx-background-color: #f1e4dc;
+}
+
+/* Tabs */
+.tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: #f4f2f0;
+    -fx-border-color: transparent transparent #d6d3d1 transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.tab-pane > .tab-header-area {
+    -fx-padding: 6px 10px 0 10px;
+}
+
+.tab {
+    -fx-background-color: transparent;
+    -fx-padding: 8px 18px;
+    -fx-background-radius: 8px 8px 0 0;
+    -fx-cursor: hand;
+}
+
+.tab .tab-label {
+    -fx-text-fill: #52525b;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.tab:selected {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #b85020 #d6d3d1 transparent #d6d3d1;
+    -fx-border-width: 3px 1px 0 1px;
+    -fx-border-radius: 8px 8px 0 0;
+}
+
+.tab:selected .tab-label {
+    -fx-text-fill: #27272a;
+}
+
+/* Tables */
+.table-view {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d6d3d1;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #f1e4dc;
+    -fx-border-color: transparent transparent #e0c7b8 transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.table-view .column-header {
+    -fx-background-color: transparent;
+    -fx-padding: 7px 6px;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #27272a;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.table-row-cell {
+    -fx-background-color: #ffffff;
+    -fx-cell-size: 32px;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: #faf9f7;
+}
+
+.table-row-cell:hover {
+    -fx-background-color: #faf3ee;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #e8cbbb;
+}
+
+.table-row-cell:selected .table-cell {
+    -fx-text-fill: #18181b;
+}
+
+/* Text Fields */
+.text-field {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d6d3d1;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 7px 10px;
+    -fx-font-size: 13px;
+}
+
+.text-field:focused {
+    -fx-border-color: #b85020;
+    -fx-border-width: 1.5px;
+}
