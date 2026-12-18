@@ -7,11 +7,15 @@ import edu.ieu.examscheduler.ui.dialogs.*;
 import edu.ieu.examscheduler.ui.help.*;
 import edu.ieu.examscheduler.ui.views.*;
 import javafx.concurrent.Task;
+import javafx.geometry.HPos;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -24,9 +28,9 @@ import java.util.Optional;
 
 /**
  * Main window (Design Document 3.1): menu bar + toolbar on top, four view tabs in the
- * centre, messages & logs panel on the right, status bar at the bottom. It contains NO
- * scheduling logic; it only calls DataManager, CSVImporter, ScheduleGenerator,
- * ScheduleExporter and DatabaseManager.
+ * centre, messages & logs + statistics panel on the right, status bar at the bottom.
+ * It contains NO scheduling logic; it only calls DataManager, CSVImporter,
+ * ScheduleGenerator, ScheduleExporter and DatabaseManager.
  */
 public class MainWindow {
 
@@ -39,6 +43,14 @@ public class MainWindow {
     private final BorderPane root = new BorderPane();
     private final Label statusLabel = new Label();
     private final ListView<String> logList = new ListView<>();
+
+    private final Label statClassroomsLabel = new Label();
+    private final Label statCoursesLabel = new Label();
+    private final Label statStudentsLabel = new Label();
+    private final Label statPeriodLabel = new Label();
+    private final Label statTotalSlotsLabel = new Label();
+    private final Label statStatusBadge = new Label();
+
     private final MenuItem exportItem = new MenuItem("Export...");
     private final Button exportButton = new Button("Export");
     private final List<ScheduleView> views = List.of(
@@ -111,8 +123,8 @@ public class MainWindow {
         }
         root.setCenter(tabs);
 
-        // ---- right messages & logs panel
-        root.setRight(buildLogPanel());
+        // ---- right messages & logs + statistics panel
+        root.setRight(buildRightPanel());
 
         // ---- status bar
         statusLabel.getStyleClass().add("status-bar");
@@ -121,9 +133,9 @@ public class MainWindow {
         root.setBottom(statusLabel);
     }
 
-    private VBox buildLogPanel() {
-        Label title = new Label("Messages & Logs");
-        title.getStyleClass().add("log-title");
+    private VBox buildRightPanel() {
+        Label logTitle = new Label("Messages & Logs");
+        logTitle.getStyleClass().add("log-title");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -132,12 +144,13 @@ public class MainWindow {
         clearButton.getStyleClass().add("log-clear-button");
         clearButton.setOnAction(e -> logList.getItems().clear());
 
-        HBox header = new HBox(8, title, spacer, clearButton);
-        header.setAlignment(Pos.CENTER_LEFT);
+        HBox logHeader = new HBox(8, logTitle, spacer, clearButton);
+        logHeader.setAlignment(Pos.CENTER_LEFT);
 
         logList.getStyleClass().add("log-list");
         logList.setPlaceholder(new Label("No messages yet."));
         logList.setFocusTraversable(false);
+        logList.setMinHeight(120);
         logList.setCellFactory(lv -> {
             ListCell<String> cell = new ListCell<String>() {
                 @Override
@@ -153,17 +166,77 @@ public class MainWindow {
         });
         VBox.setVgrow(logList, Priority.ALWAYS);
 
-        VBox panel = new VBox(8, header, logList);
+        VBox logSection = new VBox(8, logHeader, logList);
+        VBox.setVgrow(logSection, Priority.ALWAYS);
+
+        VBox statsCard = buildStatsCard();
+
+        VBox panel = new VBox(12, logSection, statsCard);
         panel.getStyleClass().add("log-panel");
-        panel.setPrefWidth(280);
-        panel.setMinWidth(230);
+        panel.setPrefWidth(285);
+        panel.setMinWidth(250);
         panel.setMaxWidth(340);
         panel.setPadding(new Insets(10));
         return panel;
     }
 
+    private VBox buildStatsCard() {
+        Label statsTitle = new Label("Statistics");
+        statsTitle.getStyleClass().add("stats-title");
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(7);
+
+        ColumnConstraints labelCol = new ColumnConstraints();
+        labelCol.setHgrow(Priority.ALWAYS);
+        ColumnConstraints valueCol = new ColumnConstraints();
+        valueCol.setHalignment(HPos.RIGHT);
+        grid.getColumnConstraints().addAll(labelCol, valueCol);
+
+        statClassroomsLabel.getStyleClass().add("stat-value");
+        statCoursesLabel.getStyleClass().add("stat-value");
+        statStudentsLabel.getStyleClass().add("stat-value");
+        statPeriodLabel.getStyleClass().add("stat-value");
+        statTotalSlotsLabel.getStyleClass().add("stat-value");
+        statStatusBadge.getStyleClass().add("status-badge");
+
+        addStatRow(grid, 0, "Classrooms", statClassroomsLabel);
+        addStatRow(grid, 1, "Courses", statCoursesLabel);
+        addStatRow(grid, 2, "Students", statStudentsLabel);
+        addStatRow(grid, 3, "Exam Period", statPeriodLabel);
+        addStatRow(grid, 4, "Total Slots", statTotalSlotsLabel);
+        addStatRow(grid, 5, "Schedule", statStatusBadge);
+
+        Button editPeriodButton = new Button("Edit Period");
+        editPeriodButton.getStyleClass().add("stats-action-button");
+        editPeriodButton.setMaxWidth(Double.MAX_VALUE);
+        editPeriodButton.setOnAction(e -> doExamPeriod());
+
+        VBox card = new VBox(10, statsTitle, createDivider(), grid, editPeriodButton);
+        card.getStyleClass().add("stats-card");
+        card.setMinHeight(Region.USE_PREF_SIZE);
+        return card;
+    }
+
+    private void addStatRow(GridPane grid, int row, String labelText, Node valueNode) {
+        Label keyLabel = new Label(labelText);
+        keyLabel.getStyleClass().add("stat-label");
+        grid.add(keyLabel, 0, row);
+        grid.add(valueNode, 1, row);
+    }
+
+    private Region createDivider() {
+        Region divider = new Region();
+        divider.getStyleClass().add("stats-divider");
+        divider.setPrefHeight(1);
+        divider.setMinHeight(1);
+        divider.setMaxHeight(1);
+        return divider;
+    }
+
     /**
-     * Refreshes the four views, the status bar and the enabled state of Export.
+     * Refreshes the four views, the statistics card, the status bar and Export state.
      */
     public void refreshAll() {
         for (ScheduleView v : views) {
@@ -173,13 +246,34 @@ public class MainWindow {
         exportItem.setDisable(s == null);
         exportButton.setDisable(s == null);
 
+        int classroomsCount = dm.getClassrooms().size();
+        int coursesCount = dm.getCourses().size();
+        int studentsCount = dm.getStudents().size();
+
         ExamPeriod p = dm.getExamPeriod();
         String period = (p == null) ? "not defined"
                 : p.getNumberOfDays() + " days x " + p.getSlotsPerDay() + " slots";
         String state = (s == null) ? "Not generated" : (s.isOutdated() ? "Outdated" : "Up to date");
-        statusLabel.setText("Classrooms: " + dm.getClassrooms().size()
-                + "   |   Courses: " + dm.getCourses().size()
-                + "   |   Students: " + dm.getStudents().size()
+
+        statClassroomsLabel.setText(String.valueOf(classroomsCount));
+        statCoursesLabel.setText(String.valueOf(coursesCount));
+        statStudentsLabel.setText(String.valueOf(studentsCount));
+        statPeriodLabel.setText(p == null ? "Not defined" : period);
+        statTotalSlotsLabel.setText(p == null ? "-" : String.valueOf(p.getNumberOfDays() * p.getSlotsPerDay()));
+
+        statStatusBadge.getStyleClass().removeAll("badge-ok", "badge-outdated", "badge-none");
+        statStatusBadge.setText(state);
+        if (s == null) {
+            statStatusBadge.getStyleClass().add("badge-none");
+        } else if (s.isOutdated()) {
+            statStatusBadge.getStyleClass().add("badge-outdated");
+        } else {
+            statStatusBadge.getStyleClass().add("badge-ok");
+        }
+
+        statusLabel.setText("Classrooms: " + classroomsCount
+                + "   |   Courses: " + coursesCount
+                + "   |   Students: " + studentsCount
                 + "   |   Exam period: " + period
                 + "   |   Schedule: " + state);
     }

@@ -274,6 +274,88 @@
     -fx-border-width: 0;
 }
 
+/* Statistics Panel */
+.stats-card {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d6d3d1;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 11px 12px;
+}
+
+.stats-title {
+    -fx-text-fill: #27272a;
+    -fx-font-size: 13.5px;
+    -fx-font-weight: bold;
+}
+
+.stats-divider {
+    -fx-background-color: #efedea;
+}
+
+.stat-label {
+    -fx-text-fill: #52525b;
+    -fx-font-size: 12.5px;
+}
+
+.stat-value {
+    -fx-text-fill: #18181b;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+}
+
+.status-badge {
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 2px 9px;
+    -fx-background-radius: 10px;
+    -fx-border-radius: 10px;
+    -fx-border-width: 1px;
+}
+
+.status-badge.badge-ok {
+    -fx-background-color: #e6f4ea;
+    -fx-text-fill: #1e6b3a;
+    -fx-border-color: #b7dfbf;
+}
+
+.status-badge.badge-outdated {
+    -fx-background-color: #fef3c7;
+    -fx-text-fill: #92400e;
+    -fx-border-color: #f6d48a;
+}
+
+.status-badge.badge-none {
+    -fx-background-color: #f4f2f0;
+    -fx-text-fill: #52525b;
+    -fx-border-color: #d6d3d1;
+}
+
+.button.stats-action-button {
+    -fx-background-color: #faf9f7;
+    -fx-text-fill: #27272a;
+    -fx-border-color: #d6d3d1;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 6px 12px;
+    -fx-min-height: 30px;
+    -fx-cursor: hand;
+}
+
+.button.stats-action-button:hover {
+    -fx-background-color: #faf3ee;
+    -fx-border-color: #b85020;
+    -fx-text-fill: #18181b;
+}
+
+.button.stats-action-button:pressed {
+    -fx-background-color: #f1e4dc;
+}
+
 .status-bar {
     -fx-background-color: #f4f2f0;
     -fx-text-fill: #27272a;
