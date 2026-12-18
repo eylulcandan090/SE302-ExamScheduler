@@ -126,6 +126,51 @@
     -fx-background-color: #4a2819;
 }
 
+/* Outdated Warning Banner */
+.outdated-banner {
+    -fx-background-color: #3b2a14;
+    -fx-border-color: transparent transparent #6b4c1e #d97706;
+    -fx-border-width: 0 0 1px 4px;
+}
+
+.outdated-banner-badge {
+    -fx-background-color: #d97706;
+    -fx-text-fill: #18181b;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 10px;
+}
+
+.outdated-banner-text {
+    -fx-text-fill: #fde68a;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+}
+
+.button.outdated-banner-button {
+    -fx-background-color: #b45309;
+    -fx-text-fill: #ffffff;
+    -fx-border-color: #d97706;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 5px 14px;
+    -fx-min-height: 28px;
+    -fx-cursor: hand;
+}
+
+.button.outdated-banner-button:hover {
+    -fx-background-color: #d97706;
+    -fx-border-color: #f59e0b;
+}
+
+.button.outdated-banner-button:pressed {
+    -fx-background-color: #92400e;
+    -fx-border-color: #b45309;
+}
+
 /* Tabs */
 .tab-pane > .tab-header-area > .tab-header-background {
     -fx-background-color: #202024;

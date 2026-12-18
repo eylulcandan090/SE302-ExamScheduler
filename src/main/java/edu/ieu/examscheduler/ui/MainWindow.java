@@ -27,10 +27,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Main window (Design Document 3.1): menu bar + toolbar on top, four view tabs in the
- * centre, messages & logs + statistics panel on the right, status bar at the bottom.
- * It contains NO scheduling logic; it only calls DataManager, CSVImporter,
- * ScheduleGenerator, ScheduleExporter and DatabaseManager.
+ * Main window (Design Document 3.1): menu bar + toolbar on top, optional outdated
+ * banner + four view tabs in the centre, messages & logs + statistics panel on the
+ * right, status bar at the bottom. It contains NO scheduling logic; it only calls
+ * DataManager, CSVImporter, ScheduleGenerator, ScheduleExporter and DatabaseManager.
  */
 public class MainWindow {
 
@@ -43,6 +43,7 @@ public class MainWindow {
     private final BorderPane root = new BorderPane();
     private final Label statusLabel = new Label();
     private final ListView<String> logList = new ListView<>();
+    private HBox outdatedBanner;
 
     private final Label statClassroomsLabel = new Label();
     private final Label statCoursesLabel = new Label();
@@ -114,14 +115,16 @@ public class MainWindow {
 
         root.setTop(new VBox(menuBar, toolBar));
 
-        // ---- view tabs
+        // ---- outdated warning banner + view tabs
         TabPane tabs = new TabPane();
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         String[] titles = {"By Course", "By Classroom", "By Student", "By Day"};
         for (int i = 0; i < views.size(); i++) {
             tabs.getTabs().add(new Tab(titles[i], views.get(i)));
         }
-        root.setCenter(tabs);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
+        outdatedBanner = buildOutdatedBanner();
+        root.setCenter(new VBox(outdatedBanner, tabs));
 
         // ---- right messages & logs + statistics panel
         root.setRight(buildRightPanel());
@@ -131,6 +134,35 @@ public class MainWindow {
         statusLabel.setMaxWidth(Double.MAX_VALUE);
         statusLabel.setPadding(new Insets(5, 10, 5, 10));
         root.setBottom(statusLabel);
+    }
+
+    private HBox buildOutdatedBanner() {
+        Label badgeLabel = new Label("!");
+        badgeLabel.getStyleClass().add("outdated-banner-badge");
+        badgeLabel.setAlignment(Pos.CENTER);
+        badgeLabel.setMinSize(20, 20);
+        badgeLabel.setPrefSize(20, 20);
+        badgeLabel.setMaxSize(20, 20);
+
+        Label messageLabel = new Label(
+                "Data or the exam period changed after this schedule was generated. Generate the schedule again.");
+        messageLabel.getStyleClass().add("outdated-banner-text");
+        messageLabel.setWrapText(true);
+        HBox.setHgrow(messageLabel, Priority.ALWAYS);
+        messageLabel.setMaxWidth(Double.MAX_VALUE);
+
+        Button regenerateButton = new Button("Regenerate");
+        regenerateButton.getStyleClass().add("outdated-banner-button");
+        regenerateButton.setMinWidth(Region.USE_PREF_SIZE);
+        regenerateButton.setOnAction(e -> doGenerate());
+
+        HBox banner = new HBox(10, badgeLabel, messageLabel, regenerateButton);
+        banner.getStyleClass().add("outdated-banner");
+        banner.setAlignment(Pos.CENTER_LEFT);
+        banner.setPadding(new Insets(8, 12, 8, 12));
+        banner.setVisible(false);
+        banner.setManaged(false);
+        return banner;
     }
 
     private VBox buildRightPanel() {
@@ -236,7 +268,7 @@ public class MainWindow {
     }
 
     /**
-     * Refreshes the four views, the statistics card, the status bar and Export state.
+     * Refreshes the four views, outdated banner, statistics card, status bar and Export state.
      */
     public void refreshAll() {
         for (ScheduleView v : views) {
@@ -245,6 +277,10 @@ public class MainWindow {
         Schedule s = dm.getCurrentSchedule();
         exportItem.setDisable(s == null);
         exportButton.setDisable(s == null);
+
+        boolean isOutdated = (s != null && s.isOutdated());
+        outdatedBanner.setVisible(isOutdated);
+        outdatedBanner.setManaged(isOutdated);
 
         int classroomsCount = dm.getClassrooms().size();
         int coursesCount = dm.getCourses().size();
