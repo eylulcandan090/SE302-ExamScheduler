@@ -32,6 +32,10 @@ public class Course {
         }
     }
 
+    public boolean removeStudent(Student s) {
+        return registeredStudents.remove(s);
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
