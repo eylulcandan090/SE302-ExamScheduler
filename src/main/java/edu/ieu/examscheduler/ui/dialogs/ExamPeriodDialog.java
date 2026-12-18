@@ -1,12 +1,13 @@
 package edu.ieu.examscheduler.ui.dialogs;
 
-import edu.ieu.examscheduler.model.*;
 import edu.ieu.examscheduler.data.*;
+import edu.ieu.examscheduler.model.*;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
@@ -32,6 +33,8 @@ public final class ExamPeriodDialog {
 
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.initOwner(owner);
+        applyTheme(dialog, owner);
+
         dialog.setTitle("Exam Period");
         dialog.setHeaderText("Define the exam period");
         ButtonType saveType = new ButtonType("Save", ButtonBar.ButtonData.OK_DONE);
@@ -61,7 +64,7 @@ public final class ExamPeriodDialog {
         });
 
         Label error = new Label();
-        error.setStyle("-fx-text-fill: #b00020;");
+        error.setStyle("-fx-text-fill: " + (isDarkTheme(owner) ? "#f87171" : "#b00020") + ";");
         error.setWrapText(true);
 
         GridPane grid = new GridPane();
@@ -101,7 +104,6 @@ public final class ExamPeriodDialog {
                 }
             }
 
-
             result[0] = new ExamPeriod(days, slots, times);
         });
 
@@ -118,6 +120,8 @@ public final class ExamPeriodDialog {
             Alert a = new Alert(Alert.AlertType.ERROR, "The data could not be saved: " + ex.getMessage()
                     + "\nThe changes are kept in the application and will be saved with the next change.");
             a.initOwner(owner);
+            a.setResizable(true);
+            applyTheme(a, owner);
             a.showAndWait();
         }
         return true;
@@ -139,5 +143,26 @@ public final class ExamPeriodDialog {
     private static String normalize(String s) {
         String t = s == null ? "" : s.trim();
         return t.matches("\\d:\\d\\d") ? "0" + t : t;
+    }
+
+    private static void applyTheme(Dialog<?> dialog, Window owner) {
+        if (dialog == null || owner == null || owner.getScene() == null) {
+            return;
+        }
+        DialogPane pane = dialog.getDialogPane();
+        pane.getStylesheets().setAll(owner.getScene().getStylesheets());
+        pane.setMinHeight(Region.USE_PREF_SIZE);
+    }
+
+    private static boolean isDarkTheme(Window owner) {
+        if (owner == null || owner.getScene() == null) {
+            return false;
+        }
+        for (String sheet : owner.getScene().getStylesheets()) {
+            if (sheet != null && sheet.contains("dark.css")) {
+                return true;
+            }
+        }
+        return false;
     }
 }
