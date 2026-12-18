@@ -90,17 +90,19 @@ public class MainWindow {
         MenuItem importItem = new MenuItem("Import CSV...");
         importItem.setOnAction(e -> doImport());
         exportItem.setOnAction(e -> doExport());
+        MenuItem manageItem = new MenuItem("Manage Data...");
+        manageItem.setOnAction(e -> doManageData());
         MenuItem exitItem = new MenuItem("Exit");
         exitItem.setOnAction(e -> stage.close());
-        Menu fileMenu = new Menu("File", null, importItem, exportItem, new SeparatorMenuItem(), exitItem);
+        Menu fileMenu = new Menu("File", null, importItem, manageItem, exportItem, new SeparatorMenuItem(), exitItem);
 
         MenuItem periodItem = new MenuItem("Exam Period...");
         periodItem.setOnAction(e -> doExamPeriod());
         MenuItem generateItem = new MenuItem("Generate Schedule");
         generateItem.setOnAction(e -> doGenerate());
         MenuItem moveItem = new MenuItem("Move Exam...");
-moveItem.setOnAction(e -> doMoveExam());
-Menu scheduleMenu = new Menu("Schedule", null, periodItem, generateItem, moveItem);
+        moveItem.setOnAction(e -> doMoveExam());
+        Menu scheduleMenu = new Menu("Schedule", null, periodItem, generateItem, moveItem);
 
         CheckMenuItem darkModeItem = new CheckMenuItem("Dark Mode");
         darkModeItem.setOnAction(e -> applyTheme(stage.getScene(), darkModeItem.isSelected()));
@@ -111,6 +113,8 @@ Menu scheduleMenu = new Menu("Schedule", null, periodItem, generateItem, moveIte
         // ---- toolbar (all burnt orange buttons preserved)
         Button importButton = new Button("Import CSV");
         importButton.setOnAction(e -> doImport());
+        Button manageButton = new Button("Manage Data");
+        manageButton.setOnAction(e -> doManageData());
         Button periodButton = new Button("Exam Period");
         periodButton.setOnAction(e -> doExamPeriod());
         Button generateButton = new Button("Generate Schedule");
@@ -118,7 +122,7 @@ Menu scheduleMenu = new Menu("Schedule", null, periodItem, generateItem, moveIte
         exportButton.setOnAction(e -> doExport());
         Button helpButton = new Button("Help");
         helpButton.setOnAction(e -> HelpMenu.showManual(stage));
-        ToolBar toolBar = new ToolBar(importButton, periodButton, generateButton,
+        ToolBar toolBar = new ToolBar(importButton, manageButton, periodButton, generateButton,
                 new Separator(), exportButton, new Separator(), helpButton);
 
         root.setTop(new VBox(menuBar, toolBar));
@@ -383,6 +387,14 @@ Menu scheduleMenu = new Menu("Schedule", null, periodItem, generateItem, moveIte
 
     // ----------------------------------------------------------------- actions
 
+    private void doManageData() {
+        if (ManageDataDialog.show(stage, db)) {
+            addLog("Data changed manually. Current data: " + dm.getClassrooms().size() + " classrooms, "
+                    + dm.getCourses().size() + " courses, " + dm.getStudents().size() + " students.");
+        }
+        refreshAll();
+    }
+
     private void doImport() {
         ImportDialog.run(stage, db);
         refreshAll();
@@ -390,12 +402,12 @@ Menu scheduleMenu = new Menu("Schedule", null, periodItem, generateItem, moveIte
                 + dm.getCourses().size() + " courses, " + dm.getStudents().size() + " students.");
     }
 
-private void doMoveExam() {
-    if (MoveExamDialog.show(stage, db)) {
-        addLog("Exam moved manually.");
+    private void doMoveExam() {
+        if (MoveExamDialog.show(stage, db)) {
+            addLog("Exam moved manually.");
+        }
+        refreshAll();
     }
-    refreshAll();
-}
 
     private void doExamPeriod() {
         ExamPeriodDialog.show(stage, db);
