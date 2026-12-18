@@ -98,7 +98,9 @@ public class MainWindow {
         periodItem.setOnAction(e -> doExamPeriod());
         MenuItem generateItem = new MenuItem("Generate Schedule");
         generateItem.setOnAction(e -> doGenerate());
-        Menu scheduleMenu = new Menu("Schedule", null, periodItem, generateItem);
+        MenuItem moveItem = new MenuItem("Move Exam...");
+moveItem.setOnAction(e -> doMoveExam());
+Menu scheduleMenu = new Menu("Schedule", null, periodItem, generateItem, moveItem);
 
         CheckMenuItem darkModeItem = new CheckMenuItem("Dark Mode");
         darkModeItem.setOnAction(e -> applyTheme(stage.getScene(), darkModeItem.isSelected()));
@@ -387,6 +389,13 @@ public class MainWindow {
         addLog("CSV import closed. Current data: " + dm.getClassrooms().size() + " classrooms, "
                 + dm.getCourses().size() + " courses, " + dm.getStudents().size() + " students.");
     }
+
+private void doMoveExam() {
+    if (MoveExamDialog.show(stage, db)) {
+        addLog("Exam moved manually.");
+    }
+    refreshAll();
+}
 
     private void doExamPeriod() {
         ExamPeriodDialog.show(stage, db);
