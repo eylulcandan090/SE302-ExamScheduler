@@ -7,10 +7,8 @@ import edu.ieu.examscheduler.ui.dialogs.*;
 import edu.ieu.examscheduler.ui.help.*;
 import edu.ieu.examscheduler.ui.views.*;
 import javafx.concurrent.Task;
-import javafx.geometry.HPos;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.BorderPane;
@@ -27,10 +25,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Main window (Design Document 3.1): menu bar + toolbar on top, optional outdated
- * banner + four view tabs in the centre, messages & logs + statistics panel on the
- * right, status bar at the bottom. It contains NO scheduling logic; it only calls
- * DataManager, CSVImporter, ScheduleGenerator, ScheduleExporter and DatabaseManager.
+ * Main window: menu bar + toolbar on top, card-based dashboard body in the centre
+ * (KPI summary cards, full-width schedule tabs card with optional outdated banner,
+ * and collapsible Messages & Logs console card). It contains NO scheduling logic;
+ * it only calls DataManager, CSVImporter, ScheduleGenerator, ScheduleExporter and
+ * DatabaseManager.
  */
 public class MainWindow {
 
@@ -41,16 +40,21 @@ public class MainWindow {
     private final DataManager dm = DataManager.getInstance();
 
     private final BorderPane root = new BorderPane();
-    private final Label statusLabel = new Label();
     private final ListView<String> logList = new ListView<>();
+    private final Label consoleLatestLabel = new Label("No messages yet.");
+    private final Button clearLogsButton = new Button("Clear");
+    private final Button consoleToggleButton = new Button();
+    private boolean consoleExpanded = false;
+
     private HBox outdatedBanner;
 
-    private final Label statClassroomsLabel = new Label();
-    private final Label statCoursesLabel = new Label();
-    private final Label statStudentsLabel = new Label();
-    private final Label statPeriodLabel = new Label();
-    private final Label statTotalSlotsLabel = new Label();
-    private final Label statStatusBadge = new Label();
+    private final Label kpiClassroomsValue = new Label("0");
+    private final Label kpiCoursesValue = new Label("0");
+    private final Label kpiStudentsValue = new Label("0");
+    private final Label kpiPeriodValue = new Label("Not defined");
+    private final Label kpiPeriodSubLabel = new Label("Set days and slots");
+    private final Label kpiStatusBadge = new Label("Not generated");
+    private final Label kpiStatusSubLabel = new Label("Run Generate Schedule");
 
     private final MenuItem exportItem = new MenuItem("Export...");
     private final Button exportButton = new Button("Export");
@@ -68,8 +72,10 @@ public class MainWindow {
 
     public void show() {
         stage.setTitle("Exam Scheduler");
+        stage.setMinWidth(980);
+        stage.setMinHeight(640);
 
-        Scene scene = new Scene(root, 1280, 740);
+        Scene scene = new Scene(root, 1280, 760);
         if (MainWindow.class.getResource("/light.css") != null) {
             scene.getStylesheets().add(MainWindow.class.getResource("/light.css").toExternalForm());
         }
@@ -100,7 +106,7 @@ public class MainWindow {
 
         MenuBar menuBar = new MenuBar(fileMenu, scheduleMenu, viewMenu, HelpMenu.create(stage));
 
-        // ---- toolbar
+        // ---- toolbar (all burnt orange buttons preserved)
         Button importButton = new Button("Import CSV");
         importButton.setOnAction(e -> doImport());
         Button periodButton = new Button("Exam Period");
@@ -115,7 +121,106 @@ public class MainWindow {
 
         root.setTop(new VBox(menuBar, toolBar));
 
-        // ---- outdated warning banner + view tabs
+        // ---- card-based dashboard body
+        GridPane kpiRow = buildKpiRow();
+        VBox workspaceCard = buildWorkspaceCard();
+        VBox consoleCard = buildConsoleCard();
+        VBox.setVgrow(workspaceCard, Priority.ALWAYS);
+
+        VBox dashboardBody = new VBox(12, kpiRow, workspaceCard, consoleCard);
+        dashboardBody.getStyleClass().add("dashboard-body");
+        dashboardBody.setPadding(new Insets(12));
+        root.setCenter(dashboardBody);
+    }
+
+    private GridPane buildKpiRow() {
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+
+        double[] widths = {18, 18, 18, 26, 20};
+        for (double w : widths) {
+            ColumnConstraints col = new ColumnConstraints();
+            col.setPercentWidth(w);
+            col.setHgrow(Priority.ALWAYS);
+            grid.getColumnConstraints().add(col);
+        }
+
+        VBox classroomsCard = buildMetricCard("CLASSROOMS", kpiClassroomsValue, "Loaded rooms");
+        VBox coursesCard = buildMetricCard("COURSES", kpiCoursesValue, "Loaded courses");
+        VBox studentsCard = buildMetricCard("STUDENTS", kpiStudentsValue, "Enrolled students");
+        VBox periodCard = buildPeriodCard();
+        VBox statusCard = buildStatusCard();
+
+        VBox[] cards = {classroomsCard, coursesCard, studentsCard, periodCard, statusCard};
+        for (int i = 0; i < cards.length; i++) {
+            cards[i].setMinWidth(0);
+            cards[i].setMaxWidth(Double.MAX_VALUE);
+            GridPane.setHgrow(cards[i], Priority.ALWAYS);
+            grid.add(cards[i], i, 0);
+        }
+        return grid;
+    }
+
+    private VBox buildMetricCard(String titleText, Label valueLabel, String captionText) {
+        Label title = new Label(titleText);
+        title.getStyleClass().add("kpi-title");
+
+        valueLabel.getStyleClass().add("kpi-value");
+
+        Label caption = new Label(captionText);
+        caption.getStyleClass().add("kpi-caption");
+
+        VBox card = new VBox(4, title, valueLabel, caption);
+        card.getStyleClass().add("kpi-card");
+        card.setAlignment(Pos.CENTER_LEFT);
+        return card;
+    }
+
+    private VBox buildPeriodCard() {
+        Label title = new Label("EXAM PERIOD");
+        title.getStyleClass().add("kpi-title");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button editButton = new Button("Edit");
+        editButton.getStyleClass().add("kpi-edit-button");
+        editButton.setMinWidth(Region.USE_PREF_SIZE);
+        editButton.setOnAction(e -> doExamPeriod());
+
+        HBox header = new HBox(8, title, spacer, editButton);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        kpiPeriodValue.getStyleClass().add("kpi-value-compact");
+        kpiPeriodValue.setTextOverrun(OverrunStyle.ELLIPSIS);
+        kpiPeriodSubLabel.getStyleClass().add("kpi-caption");
+
+        VBox card = new VBox(4, header, kpiPeriodValue, kpiPeriodSubLabel);
+        card.getStyleClass().add("kpi-card");
+        card.setAlignment(Pos.CENTER_LEFT);
+        return card;
+    }
+
+    private VBox buildStatusCard() {
+        Label title = new Label("SCHEDULE");
+        title.getStyleClass().add("kpi-title");
+
+        kpiStatusBadge.getStyleClass().add("status-badge");
+        kpiStatusSubLabel.getStyleClass().add("kpi-caption");
+
+        HBox badgeRow = new HBox(kpiStatusBadge);
+        badgeRow.setAlignment(Pos.CENTER_LEFT);
+        badgeRow.setPadding(new Insets(3, 0, 2, 0));
+
+        VBox card = new VBox(4, title, badgeRow, kpiStatusSubLabel);
+        card.getStyleClass().add("kpi-card");
+        card.setAlignment(Pos.CENTER_LEFT);
+        return card;
+    }
+
+    private VBox buildWorkspaceCard() {
+        outdatedBanner = buildOutdatedBanner();
+
         TabPane tabs = new TabPane();
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         String[] titles = {"By Course", "By Classroom", "By Student", "By Day"};
@@ -123,17 +228,11 @@ public class MainWindow {
             tabs.getTabs().add(new Tab(titles[i], views.get(i)));
         }
         VBox.setVgrow(tabs, Priority.ALWAYS);
-        outdatedBanner = buildOutdatedBanner();
-        root.setCenter(new VBox(outdatedBanner, tabs));
 
-        // ---- right messages & logs + statistics panel
-        root.setRight(buildRightPanel());
-
-        // ---- status bar
-        statusLabel.getStyleClass().add("status-bar");
-        statusLabel.setMaxWidth(Double.MAX_VALUE);
-        statusLabel.setPadding(new Insets(5, 10, 5, 10));
-        root.setBottom(statusLabel);
+        VBox card = new VBox(8, outdatedBanner, tabs);
+        card.getStyleClass().add("workspace-card");
+        card.setPadding(new Insets(10));
+        return card;
     }
 
     private HBox buildOutdatedBanner() {
@@ -165,24 +264,38 @@ public class MainWindow {
         return banner;
     }
 
-    private VBox buildRightPanel() {
-        Label logTitle = new Label("Messages & Logs");
-        logTitle.getStyleClass().add("log-title");
+    private VBox buildConsoleCard() {
+        Label logsBadge = new Label("LOGS");
+        logsBadge.getStyleClass().add("console-badge");
+        logsBadge.setMinWidth(Region.USE_PREF_SIZE);
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
+        consoleLatestLabel.getStyleClass().add("console-latest");
+        consoleLatestLabel.setTextOverrun(OverrunStyle.ELLIPSIS);
+        consoleLatestLabel.setMinWidth(0);
+        consoleLatestLabel.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(consoleLatestLabel, Priority.ALWAYS);
 
-        Button clearButton = new Button("Clear");
-        clearButton.getStyleClass().add("log-clear-button");
-        clearButton.setOnAction(e -> logList.getItems().clear());
+        clearLogsButton.getStyleClass().add("log-clear-button");
+        clearLogsButton.setMinWidth(Region.USE_PREF_SIZE);
+        clearLogsButton.setOnAction(e -> {
+            logList.getItems().clear();
+            consoleLatestLabel.setText("No messages yet.");
+            updateConsoleControls();
+        });
 
-        HBox logHeader = new HBox(8, logTitle, spacer, clearButton);
-        logHeader.setAlignment(Pos.CENTER_LEFT);
+        consoleToggleButton.getStyleClass().add("console-toggle-button");
+        consoleToggleButton.setMinWidth(Region.USE_PREF_SIZE);
+        consoleToggleButton.setOnAction(e -> setConsoleExpanded(!consoleExpanded));
+
+        HBox header = new HBox(10, logsBadge, consoleLatestLabel, clearLogsButton, consoleToggleButton);
+        header.setAlignment(Pos.CENTER_LEFT);
 
         logList.getStyleClass().add("log-list");
         logList.setPlaceholder(new Label("No messages yet."));
         logList.setFocusTraversable(false);
-        logList.setMinHeight(120);
+        logList.setPrefHeight(135);
+        logList.setMinHeight(110);
+        logList.setMaxHeight(180);
         logList.setCellFactory(lv -> {
             ListCell<String> cell = new ListCell<String>() {
                 @Override
@@ -192,83 +305,37 @@ public class MainWindow {
                 }
             };
             cell.setWrapText(true);
-            cell.prefWidthProperty().bind(lv.widthProperty().subtract(24));
+            cell.prefWidthProperty().bind(lv.widthProperty().subtract(28));
             cell.setMaxWidth(Double.MAX_VALUE);
             return cell;
         });
-        VBox.setVgrow(logList, Priority.ALWAYS);
 
-        VBox logSection = new VBox(8, logHeader, logList);
-        VBox.setVgrow(logSection, Priority.ALWAYS);
+        setConsoleExpanded(false);
 
-        VBox statsCard = buildStatsCard();
-
-        VBox panel = new VBox(12, logSection, statsCard);
-        panel.getStyleClass().add("log-panel");
-        panel.setPrefWidth(285);
-        panel.setMinWidth(250);
-        panel.setMaxWidth(340);
-        panel.setPadding(new Insets(10));
-        return panel;
-    }
-
-    private VBox buildStatsCard() {
-        Label statsTitle = new Label("Statistics");
-        statsTitle.getStyleClass().add("stats-title");
-
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(7);
-
-        ColumnConstraints labelCol = new ColumnConstraints();
-        labelCol.setHgrow(Priority.ALWAYS);
-        ColumnConstraints valueCol = new ColumnConstraints();
-        valueCol.setHalignment(HPos.RIGHT);
-        grid.getColumnConstraints().addAll(labelCol, valueCol);
-
-        statClassroomsLabel.getStyleClass().add("stat-value");
-        statCoursesLabel.getStyleClass().add("stat-value");
-        statStudentsLabel.getStyleClass().add("stat-value");
-        statPeriodLabel.getStyleClass().add("stat-value");
-        statTotalSlotsLabel.getStyleClass().add("stat-value");
-        statStatusBadge.getStyleClass().add("status-badge");
-
-        addStatRow(grid, 0, "Classrooms", statClassroomsLabel);
-        addStatRow(grid, 1, "Courses", statCoursesLabel);
-        addStatRow(grid, 2, "Students", statStudentsLabel);
-        addStatRow(grid, 3, "Exam Period", statPeriodLabel);
-        addStatRow(grid, 4, "Total Slots", statTotalSlotsLabel);
-        addStatRow(grid, 5, "Schedule", statStatusBadge);
-
-        Button editPeriodButton = new Button("Edit Period");
-        editPeriodButton.getStyleClass().add("stats-action-button");
-        editPeriodButton.setMaxWidth(Double.MAX_VALUE);
-        editPeriodButton.setOnAction(e -> doExamPeriod());
-
-        VBox card = new VBox(10, statsTitle, createDivider(), grid, editPeriodButton);
-        card.getStyleClass().add("stats-card");
-        card.setMinHeight(Region.USE_PREF_SIZE);
+        VBox card = new VBox(8, header, logList);
+        card.getStyleClass().add("console-card");
+        card.setPadding(new Insets(8, 12, 8, 12));
         return card;
     }
 
-    private void addStatRow(GridPane grid, int row, String labelText, Node valueNode) {
-        Label keyLabel = new Label(labelText);
-        keyLabel.getStyleClass().add("stat-label");
-        grid.add(keyLabel, 0, row);
-        grid.add(valueNode, 1, row);
+    private void setConsoleExpanded(boolean expanded) {
+        consoleExpanded = expanded;
+        logList.setVisible(expanded);
+        logList.setManaged(expanded);
+        clearLogsButton.setVisible(expanded);
+        clearLogsButton.setManaged(expanded);
+        updateConsoleControls();
     }
 
-    private Region createDivider() {
-        Region divider = new Region();
-        divider.getStyleClass().add("stats-divider");
-        divider.setPrefHeight(1);
-        divider.setMinHeight(1);
-        divider.setMaxHeight(1);
-        return divider;
+    private void updateConsoleControls() {
+        int count = logList.getItems().size();
+        String arrow = consoleExpanded ? " \u25BC" : " \u25B2";
+        String prefix = consoleExpanded ? "Hide Logs" : "Show Logs";
+        consoleToggleButton.setText(prefix + " (" + count + ")" + arrow);
     }
 
     /**
-     * Refreshes the four views, outdated banner, statistics card, status bar and Export state.
+     * Refreshes the four views, KPI cards, outdated banner and Export state.
      */
     public void refreshAll() {
         for (ScheduleView v : views) {
@@ -282,36 +349,34 @@ public class MainWindow {
         outdatedBanner.setVisible(isOutdated);
         outdatedBanner.setManaged(isOutdated);
 
-        int classroomsCount = dm.getClassrooms().size();
-        int coursesCount = dm.getCourses().size();
-        int studentsCount = dm.getStudents().size();
+        kpiClassroomsValue.setText(String.valueOf(dm.getClassrooms().size()));
+        kpiCoursesValue.setText(String.valueOf(dm.getCourses().size()));
+        kpiStudentsValue.setText(String.valueOf(dm.getStudents().size()));
 
         ExamPeriod p = dm.getExamPeriod();
-        String period = (p == null) ? "not defined"
-                : p.getNumberOfDays() + " days x " + p.getSlotsPerDay() + " slots";
-        String state = (s == null) ? "Not generated" : (s.isOutdated() ? "Outdated" : "Up to date");
-
-        statClassroomsLabel.setText(String.valueOf(classroomsCount));
-        statCoursesLabel.setText(String.valueOf(coursesCount));
-        statStudentsLabel.setText(String.valueOf(studentsCount));
-        statPeriodLabel.setText(p == null ? "Not defined" : period);
-        statTotalSlotsLabel.setText(p == null ? "-" : String.valueOf(p.getNumberOfDays() * p.getSlotsPerDay()));
-
-        statStatusBadge.getStyleClass().removeAll("badge-ok", "badge-outdated", "badge-none");
-        statStatusBadge.setText(state);
-        if (s == null) {
-            statStatusBadge.getStyleClass().add("badge-none");
-        } else if (s.isOutdated()) {
-            statStatusBadge.getStyleClass().add("badge-outdated");
+        if (p == null) {
+            kpiPeriodValue.setText("Not defined");
+            kpiPeriodSubLabel.setText("Set days and slots");
         } else {
-            statStatusBadge.getStyleClass().add("badge-ok");
+            int totalSlots = p.getNumberOfDays() * p.getSlotsPerDay();
+            kpiPeriodValue.setText(p.getNumberOfDays() + " days x " + p.getSlotsPerDay() + " slots");
+            kpiPeriodSubLabel.setText(totalSlots + " total slots");
         }
 
-        statusLabel.setText("Classrooms: " + classroomsCount
-                + "   |   Courses: " + coursesCount
-                + "   |   Students: " + studentsCount
-                + "   |   Exam period: " + period
-                + "   |   Schedule: " + state);
+        kpiStatusBadge.getStyleClass().removeAll("badge-ok", "badge-outdated", "badge-none");
+        if (s == null) {
+            kpiStatusBadge.setText("Not generated");
+            kpiStatusBadge.getStyleClass().add("badge-none");
+            kpiStatusSubLabel.setText("Run Generate Schedule");
+        } else if (s.isOutdated()) {
+            kpiStatusBadge.setText("Outdated");
+            kpiStatusBadge.getStyleClass().add("badge-outdated");
+            kpiStatusSubLabel.setText("Regenerate needed");
+        } else {
+            kpiStatusBadge.setText("Up to date");
+            kpiStatusBadge.getStyleClass().add("badge-ok");
+            kpiStatusSubLabel.setText("Schedule ready");
+        }
     }
 
     // ----------------------------------------------------------------- actions
@@ -374,8 +439,7 @@ public class MainWindow {
         };
 
         root.setDisable(true);
-        statusLabel.setText("Generating schedule, please wait...");
-        addLog("Generating schedule...");
+        addLog("Generating schedule, please wait...");
 
         task.setOnSucceeded(e -> {
             root.setDisable(false);
@@ -394,6 +458,7 @@ public class MainWindow {
                         + (report != null && !report.isEmpty()
                         ? "\n" + String.join("\n", report)
                         : ""));
+                setConsoleExpanded(true);
                 alert(Alert.AlertType.ERROR, message);
                 return;
             }
@@ -404,6 +469,7 @@ public class MainWindow {
                 addLog("Schedule generated and saved.");
             } catch (Exception ex) {
                 addLog("Schedule generated, save failed: " + ex.getMessage());
+                setConsoleExpanded(true);
                 alert(Alert.AlertType.ERROR, "The schedule could not be saved: " + ex.getMessage());
             }
             refreshAll();
@@ -414,6 +480,7 @@ public class MainWindow {
             Throwable t = task.getException();
             String err = (t == null ? "unknown error" : t.getMessage());
             addLog("Schedule generation failed: " + err);
+            setConsoleExpanded(true);
             alert(Alert.AlertType.ERROR, "The schedule could not be generated:\n" + err);
         });
 
@@ -430,10 +497,14 @@ public class MainWindow {
 
     private void addLog(String message) {
         String time = LocalTime.now().format(LOG_TIME_FORMAT);
-        logList.getItems().add(0, "[" + time + "] " + message);
+        String safe = (message == null) ? "" : message;
+        String entry = "[" + time + "] " + safe;
+        logList.getItems().add(0, entry);
         if (logList.getItems().size() > 100) {
             logList.getItems().remove(logList.getItems().size() - 1);
         }
+        consoleLatestLabel.setText(entry.replace('\n', ' ').replaceAll("\\s+", " ").trim());
+        updateConsoleControls();
     }
 
     private void applyTheme(Scene targetScene, boolean dark) {
