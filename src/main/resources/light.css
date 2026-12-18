@@ -1,0 +1,202 @@
+/* SE302 Exam Scheduler - Light Theme */
+
+.root {
+    -fx-font-family: "System";
+    -fx-font-size: 13px;
+    -fx-base: #eef2f7;
+    -fx-background: #f4f6fa;
+    -fx-control-inner-background: #ffffff;
+    -fx-accent: #2563eb;
+    -fx-focus-color: #2563eb;
+    -fx-faint-focus-color: rgba(37, 99, 235, 0.13);
+}
+
+/* Top Menu Bar */
+.menu-bar {
+    -fx-background-color: #1e3a5f;
+    -fx-padding: 3px 8px;
+}
+
+.menu-bar > .container > .menu-button > .label {
+    -fx-text-fill: #f8fafc;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 4px 8px;
+}
+
+.menu-bar > .container > .menu-button:hover,
+.menu-bar > .container > .menu-button:showing {
+    -fx-background-color: #2d4f7c;
+    -fx-background-radius: 6px;
+}
+
+.menu-bar .context-menu {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #cbd5e1;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 4px;
+}
+
+.menu-bar .menu-item .label {
+    -fx-text-fill: #1e293b;
+    -fx-font-weight: normal;
+}
+
+.menu-bar .menu-item:focused {
+    -fx-background-color: #2563eb;
+    -fx-background-radius: 4px;
+}
+
+.menu-bar .menu-item:focused .label {
+    -fx-text-fill: #ffffff;
+}
+
+/* Toolbar & Larger Action Buttons */
+.tool-bar {
+    -fx-background-color: #e6eef8;
+    -fx-border-color: transparent transparent #cbd5e1 transparent;
+    -fx-border-width: 0 0 1px 0;
+    -fx-padding: 10px 14px;
+    -fx-spacing: 10px;
+}
+
+.tool-bar .button {
+    -fx-background-color: #2563eb;
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 13.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 9px 18px;
+    -fx-min-height: 36px;
+    -fx-background-radius: 8px;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(30, 58, 95, 0.16), 4, 0, 0, 1);
+}
+
+.tool-bar .button:hover {
+    -fx-background-color: #1d4ed8;
+}
+
+.tool-bar .button:pressed {
+    -fx-background-color: #1e40af;
+}
+
+/* General Buttons */
+.button {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #1e3a5f;
+    -fx-border-color: #93c5fd;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+    -fx-background-radius: 7px;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 8px 16px;
+    -fx-min-height: 34px;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: #eff6ff;
+    -fx-border-color: #2563eb;
+}
+
+.button:pressed {
+    -fx-background-color: #dbeafe;
+}
+
+/* Tabs */
+.tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: #e6eef8;
+    -fx-border-color: transparent transparent #cbd5e1 transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.tab-pane > .tab-header-area {
+    -fx-padding: 6px 10px 0 10px;
+}
+
+.tab {
+    -fx-background-color: transparent;
+    -fx-padding: 8px 18px;
+    -fx-background-radius: 8px 8px 0 0;
+    -fx-cursor: hand;
+}
+
+.tab .tab-label {
+    -fx-text-fill: #475569;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.tab:selected {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #2563eb #cbd5e1 transparent #cbd5e1;
+    -fx-border-width: 3px 1px 0 1px;
+    -fx-border-radius: 8px 8px 0 0;
+}
+
+.tab:selected .tab-label {
+    -fx-text-fill: #1e3a5f;
+}
+
+/* Tables */
+.table-view {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #cbd5e1;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #dbeafe;
+    -fx-border-color: transparent transparent #93c5fd transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.table-view .column-header {
+    -fx-background-color: transparent;
+    -fx-padding: 7px 6px;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #1e3a5f;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.table-row-cell {
+    -fx-background-color: #ffffff;
+    -fx-cell-size: 32px;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: #f8fafc;
+}
+
+.table-row-cell:hover {
+    -fx-background-color: #eff6ff;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #bfdbfe;
+}
+
+.table-row-cell:selected .table-cell {
+    -fx-text-fill: #0f172a;
+}
+
+/* Text Fields */
+.text-field {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #cbd5e1;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 7px 10px;
+    -fx-font-size: 13px;
+}
+
+.text-field:focused {
+    -fx-border-color: #2563eb;
+    -fx-border-width: 1.5px;
+}
