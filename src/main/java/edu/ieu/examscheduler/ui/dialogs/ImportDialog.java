@@ -6,9 +6,12 @@ import edu.ieu.examscheduler.io.CSVImporter;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceDialog;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
@@ -59,6 +62,7 @@ public final class ImportDialog {
         choice.setTitle("Import CSV");
         choice.setHeaderText("Which kind of file do you want to import?");
         choice.setContentText("File type:");
+        applyTheme(choice, owner);
         Optional<Kind> picked = choice.showAndWait();
         if (picked.isEmpty()) {
             return false;
@@ -88,6 +92,8 @@ public final class ImportDialog {
             Alert error = new Alert(Alert.AlertType.ERROR,
                     "The file could not be imported. The existing data was not changed.\n\n" + ex.getMessage());
             error.initOwner(owner);
+            error.setResizable(true);
+            applyTheme(error, owner);
             error.showAndWait();
             return false;
         }
@@ -128,6 +134,7 @@ public final class ImportDialog {
         Alert a = new Alert(Alert.AlertType.CONFIRMATION, text, ButtonType.YES, ButtonType.NO);
         a.initOwner(owner);
         a.setHeaderText("Replace existing data?");
+        applyTheme(a, owner);
         Optional<ButtonType> r = a.showAndWait();
         return r.isPresent() && r.get() == ButtonType.YES;
     }
@@ -148,6 +155,8 @@ public final class ImportDialog {
         summary.setTitle("Import Summary");
         summary.setHeaderText(kind + " (" + fileName + "): " + currentCount + " record(s) in app, "
                 + messages.size() + " message(s)");
+        summary.setResizable(true);
+        applyTheme(summary, owner);
 
         TextArea area = new TextArea(messages.isEmpty()
                 ? "No problems were found."
@@ -165,6 +174,15 @@ public final class ImportDialog {
         VBox box = new VBox(8, area, note);
         summary.getDialogPane().setContent(box);
         summary.showAndWait();
+    }
+
+    private static void applyTheme(Dialog<?> dialog, Window owner) {
+        if (dialog == null || owner == null || owner.getScene() == null) {
+            return;
+        }
+        DialogPane pane = dialog.getDialogPane();
+        pane.getStylesheets().setAll(owner.getScene().getStylesheets());
+        pane.setMinHeight(Region.USE_PREF_SIZE);
     }
 
     /** Tiny helper so the text area fills the dialog. */
