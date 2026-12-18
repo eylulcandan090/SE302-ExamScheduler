@@ -405,6 +405,7 @@ public class MainWindow {
         info.initOwner(stage);
         info.setTitle("Export");
         info.setHeaderText(null);
+        applyActiveTheme(info);
         info.showAndWait();
     }
 
@@ -424,6 +425,7 @@ public class MainWindow {
                     "A schedule already exists. Generating a new one replaces it and all manual changes "
                             + "are lost. Do you want to continue?", ButtonType.YES, ButtonType.NO);
             confirm.initOwner(stage);
+            applyActiveTheme(confirm);
             Optional<ButtonType> answer = confirm.showAndWait();
             if (answer.isEmpty() || answer.get() != ButtonType.YES) {
                 addLog("Schedule generation canceled.");
@@ -492,7 +494,18 @@ public class MainWindow {
     private void alert(Alert.AlertType type, String text) {
         Alert a = new Alert(type, text);
         a.initOwner(stage);
+        a.setResizable(true);
+        applyActiveTheme(a);
         a.showAndWait();
+    }
+
+    private void applyActiveTheme(Dialog<?> dialog) {
+        if (dialog == null || stage.getScene() == null) {
+            return;
+        }
+        DialogPane pane = dialog.getDialogPane();
+        pane.getStylesheets().setAll(stage.getScene().getStylesheets());
+        pane.setMinHeight(Region.USE_PREF_SIZE);
     }
 
     private void addLog(String message) {

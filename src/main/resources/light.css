@@ -352,7 +352,7 @@
     -fx-text-fill: #18181b;
 }
 
-/* Text Fields */
+/* Text Fields & Text Areas */
 .text-field {
     -fx-background-color: #ffffff;
     -fx-border-color: #d6d3d1;
@@ -363,6 +363,23 @@
 }
 
 .text-field:focused {
+    -fx-border-color: #b85020;
+    -fx-border-width: 1.5px;
+}
+
+.text-area {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d6d3d1;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-font-size: 13px;
+}
+
+.text-area .content {
+    -fx-background-color: #ffffff;
+}
+
+.text-area:focused {
     -fx-border-color: #b85020;
     -fx-border-width: 1.5px;
 }
@@ -460,4 +477,84 @@
 .log-list .list-cell:empty {
     -fx-background-color: transparent;
     -fx-border-width: 0;
+}
+
+/* Dialogs & Alerts */
+.dialog-pane {
+    -fx-background-color: #ffffff;
+}
+
+.dialog-pane > .content.label {
+    -fx-text-fill: #27272a;
+    -fx-padding: 12px 16px;
+}
+
+.dialog-pane > .graphic-container {
+    -fx-padding: 10px 0 0 12px;
+}
+
+.dialog-pane:header .header-panel {
+    -fx-background-color: #f6f4f2;
+    -fx-border-color: transparent transparent #d6d3d1 transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.dialog-pane:header .header-panel .label {
+    -fx-text-fill: #18181b;
+    -fx-font-weight: bold;
+}
+
+.dialog-pane > .button-bar > .container {
+    -fx-background-color: #f6f4f2;
+    -fx-border-color: #d6d3d1 transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+    -fx-padding: 10px 14px;
+}
+
+.dialog-pane .button {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #27272a;
+    -fx-border-color: #d6d3d1;
+    -fx-border-width: 1px;
+    -fx-border-radius: 7px;
+    -fx-background-radius: 7px;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 6px 16px;
+    -fx-min-height: 32px;
+    -fx-cursor: hand;
+}
+
+.dialog-pane .button:hover {
+    -fx-background-color: #faf3ee;
+    -fx-border-color: #b85020;
+}
+
+.dialog-pane .button:pressed {
+    -fx-background-color: #f1e4dc;
+}
+
+.dialog-pane .button:default {
+    -fx-background-color: #b85020;
+    -fx-text-fill: #ffffff;
+    -fx-border-color: #b85020;
+}
+
+.dialog-pane .button:default:hover {
+    -fx-background-color: #9a4119;
+    -fx-border-color: #9a4119;
+}
+
+.dialog-pane .button:default:pressed {
+    -fx-background-color: #7c3413;
+    -fx-border-color: #7c3413;
+}
+
+.check-box:selected .box {
+    -fx-background-color: #b85020;
+    -fx-border-color: #b85020;
+}
+
+.check-box:selected .mark {
+    -fx-background-color: #ffffff;
 }
