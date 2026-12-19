@@ -419,18 +419,11 @@ public class MainWindow {
             addLog("Exam period dialog closed (not defined yet).");
         }
     }
-
-    private void doExport() {
-        addLog("Export clicked (not available yet).");
-        Alert info = new Alert(Alert.AlertType.INFORMATION, "Export is not available yet.");
-        info.initOwner(stage);
-        info.setTitle("Export");
-        info.setHeaderText(null);
-        applyActiveTheme(info);
-        info.showAndWait();
-    }
-
-    /**
+            private void doExport() {
+                addLog("Export dialog opened.");
+                ExportDialog.show(stage);
+            }
+     /**
      * Design Document 2.2.1 and 3.7: runs ScheduleGenerator in a background thread.
      */
     private void doGenerate() {
