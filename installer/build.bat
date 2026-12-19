@@ -17,6 +17,7 @@ jpackage --type app-image --name ExamScheduler --app-version %VERSION% ^
   --vendor "SE302 Section 2 Team 3" ^
   --input target\jpackage-input --main-jar exam-scheduler.jar ^
   --main-class edu.ieu.examscheduler.Launcher ^
+    --icon installer\app.ico ^
   --dest target\dist || exit /b 1
 
 cd installer
