@@ -21,6 +21,8 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName=Exam Scheduler
 DisableProgramGroupPage=yes
+SetupIconFile=app.ico
+UninstallDisplayIcon={app}\ExamScheduler.exe
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

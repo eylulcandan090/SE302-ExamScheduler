@@ -7,6 +7,7 @@ import edu.ieu.examscheduler.scheduler.*;
 import javafx.application.Application;
 import javafx.scene.control.Alert;
 import javafx.stage.Stage;
+import javafx.scene.image.Image;
 
 import java.util.List;
 
@@ -35,6 +36,13 @@ public class App extends Application {
         } catch (Exception ex) {
             startupMessage = "The database could not be opened. The application starts with empty data.\n"
                     + ex.getMessage();
+        }
+
+        for (int size : new int[]{16, 32, 48, 64, 128, 256}) {
+            var in = App.class.getResourceAsStream("/icons/app_" + size + ".png");
+            if (in != null) {
+                stage.getIcons().add(new Image(in));
+            }
         }
 
         new MainWindow(stage, db).show();
